@@ -6,15 +6,22 @@ interface StatPillProps {
   label: string;
   value: string | number;
   accent?: string;
+  compact?: boolean;
 }
 
-export function StatPill({ icon, label, value, accent = colors.gold }: StatPillProps) {
+export function StatPill({
+  icon,
+  label,
+  value,
+  accent = colors.gold,
+  compact = false,
+}: StatPillProps) {
   return (
-    <View style={[styles.pill, { borderColor: accent }]}>
-      <Text style={styles.icon}>{icon}</Text>
+    <View style={[styles.pill, compact && styles.pillCompact, { borderColor: accent }]}>
+      <Text style={[styles.icon, compact && styles.iconCompact]}>{icon}</Text>
       <View>
-        <Text style={styles.label}>{label}</Text>
-        <Text style={[styles.value, { color: accent }]}>{value}</Text>
+        <Text style={[styles.label, compact && styles.labelCompact]}>{label}</Text>
+        <Text style={[styles.value, compact && styles.valueCompact, { color: accent }]}>{value}</Text>
       </View>
     </View>
   );
@@ -31,8 +38,16 @@ const styles = StyleSheet.create({
     borderRadius: radius.full,
     borderWidth: 2,
   },
+  pillCompact: {
+    paddingHorizontal: spacing.sm + 2,
+    paddingVertical: spacing.xs + 2,
+    gap: spacing.xs + 2,
+  },
   icon: {
     fontSize: 20,
+  },
+  iconCompact: {
+    fontSize: 16,
   },
   label: {
     color: colors.textMutedOnSurface,
@@ -41,8 +56,14 @@ const styles = StyleSheet.create({
     textTransform: 'uppercase',
     letterSpacing: 0.5,
   },
+  labelCompact: {
+    fontSize: 9,
+  },
   value: {
     fontSize: 16,
     fontWeight: '800',
+  },
+  valueCompact: {
+    fontSize: 14,
   },
 });

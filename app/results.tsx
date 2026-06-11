@@ -4,15 +4,52 @@ import { useRouter } from 'expo-router';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useGameStore } from '@/store/gameStore';
 import { useProgressStore } from '@/store/progressStore';
+import { useProfileStatsStore } from '@/store/profileStatsStore';
 import { calculateAccuracy } from '@/engine/scoring';
 import { getFlagLevelConfig } from '@/engine/flagLevelConfig';
+import { LEVELED_MODES } from '@/store/gameStore';
 import { ScreenBackground } from '@/components/ui/ScreenBackground';
 import { GameButton } from '@/components/ui/GameButton';
-import { colors, gameCopy, radius, shadows, spacing } from '@/constants/theme';
+import { colors, radius, shadows, spacing } from '@/constants/theme';
 import { ENDLESS_MAX_FAILS } from '@/types/flagMode';
+import { useTranslation, useRegionName, useTierLabel } from '@/i18n';
+import type { GameMode, RegionFilter } from '@/types/country';
+
+type LeveledMode = (typeof LEVELED_MODES)[number];
+
+function getRegionLevel(mode: LeveledMode, region: RegionFilter): number {
+  const progress = useProgressStore.getState();
+  switch (mode) {
+    case 'flag':
+      return progress.getFlagLevel(region);
+    case 'capital':
+      return progress.getCapitalLevel(region);
+    case 'outline':
+      return progress.getOutlineLevel(region);
+    case 'map':
+      return progress.getMapLevel(region);
+  }
+}
+
+function getRegionEndlessBest(mode: LeveledMode, region: RegionFilter): number {
+  const progress = useProgressStore.getState();
+  switch (mode) {
+    case 'flag':
+      return progress.getEndlessBest(region);
+    case 'capital':
+      return progress.getCapitalEndlessBest(region);
+    case 'outline':
+      return progress.getOutlineEndlessBest(region);
+    case 'map':
+      return progress.getMapEndlessBest(region);
+  }
+}
 
 export default function ResultsScreen() {
   const router = useRouter();
+  const { t } = useTranslation();
+  const regionName = useRegionName();
+  const tierLabel = useTierLabel();
   const mode = useGameStore((s) => s.mode);
   const region = useGameStore((s) => s.region);
   const score = useGameStore((s) => s.score);
@@ -27,47 +64,95 @@ export default function ResultsScreen() {
   const startGame = useGameStore((s) => s.startGame);
   const reset = useGameStore((s) => s.reset);
   const completeFlagLevel = useProgressStore((s) => s.completeFlagLevel);
+  const completeCapitalLevel = useProgressStore((s) => s.completeCapitalLevel);
+  const completeOutlineLevel = useProgressStore((s) => s.completeOutlineLevel);
+  const completeMapLevel = useProgressStore((s) => s.completeMapLevel);
   const updateEndlessBest = useProgressStore((s) => s.updateEndlessBest);
-  const getFlagLevel = useProgressStore((s) => s.getFlagLevel);
-  const getEndlessBest = useProgressStore((s) => s.getEndlessBest);
-
+  const updateCapitalEndlessBest = useProgressStore((s) => s.updateCapitalEndlessBest);
+  const updateOutlineEndlessBest = useProgressStore((s) => s.updateOutlineEndlessBest);
+  const updateMapEndlessBest = useProgressStore((s) => s.updateMapEndlessBest);
+  const recordSession = useProfileStatsStore((s) => s.recordSession);
   const answers = useGameStore((s) => s.answers);
-  const regionLevel = getFlagLevel(region);
-  const regionEndlessBest = getEndlessBest(region);
 
-  const isFlagLevelMode = mode === 'flag' && !isEndless && level != null && passAccuracy != null;
+  const localizedRegion = regionName(region);
+  const leveledMode = mode != null && LEVELED_MODES.includes(mode as LeveledMode) ? (mode as LeveledMode) : null;
+  const isLevelMode = leveledMode != null && !isEndless && level != null && passAccuracy != null;
+  const regionLevel = leveledMode ? getRegionLevel(leveledMode, region) : 1;
+  const regionEndlessBest = leveledMode ? getRegionEndlessBest(leveledMode, region) : 0;
+
   const totalAnswered = answers.length;
   const accuracy = isEndless
     ? calculateAccuracy(correctCount, totalAnswered)
     : calculateAccuracy(correctCount, totalRounds);
 
   const [sessionResult] = useState(() => {
-    if (isFlagLevelMode) {
+    recordSession({
+      correctCount,
+      totalAnswered: isEndless ? totalAnswered : totalRounds,
+      bestStreak,
+    });
+
+    if (mode === 'flag' && isLevelMode) {
       return completeFlagLevel(region, accuracy, passAccuracy!, level!);
     }
+    if (mode === 'capital' && isLevelMode) {
+      return completeCapitalLevel(region, accuracy, passAccuracy!, level!);
+    }
+    if (mode === 'outline' && isLevelMode) {
+      return completeOutlineLevel(region, accuracy, passAccuracy!, level!);
+    }
+    if (mode === 'map' && isLevelMode) {
+      return completeMapLevel(region, accuracy, passAccuracy!, level!);
+    }
     if (mode === 'flag' && isEndless) {
-      const isNewBest = updateEndlessBest(region, score);
-      return { passed: false, leveledUp: false, isNewBest };
+      return { passed: false, leveledUp: false, isNewBest: updateEndlessBest(region, score) };
+    }
+    if (mode === 'capital' && isEndless) {
+      return { passed: false, leveledUp: false, isNewBest: updateCapitalEndlessBest(region, score) };
+    }
+    if (mode === 'outline' && isEndless) {
+      return { passed: false, leveledUp: false, isNewBest: updateOutlineEndlessBest(region, score) };
+    }
+    if (mode === 'map' && isEndless) {
+      return { passed: false, leveledUp: false, isNewBest: updateMapEndlessBest(region, score) };
     }
     return null;
   });
 
   const leveledUp = sessionResult?.leveledUp ?? false;
   const isNewEndlessBest = (sessionResult as { isNewBest?: boolean } | null)?.isNewBest ?? false;
-  const nextConfig = isFlagLevelMode ? getFlagLevelConfig(regionLevel) : null;
+  const nextConfig = isLevelMode ? getFlagLevelConfig(regionLevel) : null;
 
   const handlePlayAgain = () => {
-    if (mode) {
-      if (mode === 'flag') {
+    if (!mode) return;
+
+    switch (mode) {
+      case 'flag':
         startGame('flag', {
           flagLevel: lastStartOptions?.flagLevel ?? level ?? regionLevel,
           flagPlayMode: lastStartOptions?.flagPlayMode ?? (isEndless ? 'endless' : 'level'),
         });
-      } else {
-        startGame(mode);
-      }
-      router.replace(`/game/${mode}`);
+        break;
+      case 'capital':
+        startGame('capital', {
+          capitalLevel: lastStartOptions?.capitalLevel ?? level ?? regionLevel,
+          capitalPlayMode: lastStartOptions?.capitalPlayMode ?? (isEndless ? 'endless' : 'level'),
+        });
+        break;
+      case 'outline':
+        startGame('outline', {
+          outlineLevel: lastStartOptions?.outlineLevel ?? level ?? regionLevel,
+          outlinePlayMode: lastStartOptions?.outlinePlayMode ?? (isEndless ? 'endless' : 'level'),
+        });
+        break;
+      case 'map':
+        startGame('map', {
+          mapLevel: lastStartOptions?.mapLevel ?? level ?? regionLevel,
+          mapPlayMode: lastStartOptions?.mapPlayMode ?? (isEndless ? 'endless' : 'level'),
+        });
+        break;
     }
+    router.replace(`/game/${mode}`);
   };
 
   const handleChangeMode = () => {
@@ -81,7 +166,7 @@ export default function ResultsScreen() {
       ? isNewEndlessBest
         ? '🏆'
         : '♾️'
-      : isFlagLevelMode && !sessionResult?.passed
+      : isLevelMode && !sessionResult?.passed
         ? '💪'
         : accuracy >= 80
           ? '🏆'
@@ -90,12 +175,12 @@ export default function ResultsScreen() {
             : '📚';
 
   const title = leveledUp
-    ? 'Level Up!'
+    ? t('results.levelUp')
     : isEndless
-      ? 'Run Over!'
-      : isFlagLevelMode
-        ? `${region} · Level ${level} Done!`
-        : 'Great Run!';
+      ? t('results.runOver')
+      : isLevelMode
+        ? t('results.levelDone', { region: localizedRegion, level: level! })
+        : t('results.greatRun');
 
   return (
     <ScreenBackground>
@@ -108,48 +193,77 @@ export default function ResultsScreen() {
             {isEndless && (
               <Text style={styles.levelMessage}>
                 {isNewEndlessBest
-                  ? `New high score for ${region}! ${score} pts before ${ENDLESS_MAX_FAILS} misses.`
-                  : `${ENDLESS_MAX_FAILS} misses — run over. Score: ${score} pts · ${region} best: ${Math.max(regionEndlessBest, score)} pts.`}
+                  ? t('results.newEndlessBest', {
+                      region: localizedRegion,
+                      score,
+                      maxFails: ENDLESS_MAX_FAILS,
+                    })
+                  : t('results.endlessOver', {
+                      maxFails: ENDLESS_MAX_FAILS,
+                      score,
+                      region: localizedRegion,
+                      best: Math.max(regionEndlessBest, score),
+                    })}
               </Text>
             )}
 
-            {isFlagLevelMode && (
+            {isLevelMode && (
               <Text style={styles.levelMessage}>
                 {leveledUp
-                  ? `You unlocked Level ${regionLevel} for ${region}!`
-                  : `Need ${passAccuracy}% to advance ${region}. You got ${accuracy}%. Try again!`}
+                  ? t('results.unlockedLevel', { level: regionLevel, region: localizedRegion })
+                  : t('results.needAccuracy', {
+                      required: passAccuracy!,
+                      region: localizedRegion,
+                      accuracy,
+                    })}
               </Text>
             )}
           </View>
 
           <View style={styles.stats}>
-            {mode === 'flag' && (
-              <StatBox icon="🗺️" label="Region" value={region} />
+            {leveledMode && (
+              <StatBox icon="🗺️" label={t('common.region')} value={localizedRegion} />
             )}
-            {mode === 'flag' && level != null && !isEndless && (
-              <StatBox icon="🎮" label="Level" value={`${level}`} />
+            {isLevelMode && (
+              <StatBox icon="🎮" label={t('common.level')} value={`${level}`} />
             )}
-            <StatBox icon="⭐" label="Score" value={`${score}`} highlight />
+            <StatBox icon="⭐" label={t('common.score')} value={`${score}`} highlight />
             {isEndless && (
-              <StatBox icon="🏆" label="High Score" value={`${Math.max(regionEndlessBest, score)}`} />
+              <StatBox
+                icon="🏆"
+                label={t('common.highScore')}
+                value={`${Math.max(regionEndlessBest, score)}`}
+              />
             )}
-            <StatBox icon="🎯" label="Accuracy" value={`${accuracy}%`} />
+            <StatBox icon="🎯" label={t('common.accuracy')} value={`${accuracy}%`} />
             {isEndless ? (
-              <StatBox icon="💔" label="Misses" value={`${failCount}/${ENDLESS_MAX_FAILS}`} />
+              <StatBox
+                icon="💔"
+                label={t('common.misses')}
+                value={`${failCount}/${ENDLESS_MAX_FAILS}`}
+              />
             ) : (
-              <StatBox icon="✅" label="Correct" value={`${correctCount}/${totalRounds}`} />
+              <StatBox
+                icon="✅"
+                label={t('common.correct')}
+                value={`${correctCount}/${totalRounds}`}
+              />
             )}
-            <StatBox icon="🔥" label="Best Streak" value={`${bestStreak}`} />
+            <StatBox icon="🔥" label={t('common.bestStreak')} value={`${bestStreak}`} />
           </View>
 
           {nextConfig && leveledUp && (
             <View style={styles.nextLevel}>
               <Text style={styles.nextLevelTitle}>
-                🔓 Up next: {region} Level {regionLevel}
+                {t('results.upNext', { region: localizedRegion, level: regionLevel })}
               </Text>
               <Text style={styles.nextLevelDetail}>
-                {nextConfig.totalRounds} questions · {nextConfig.label} · {nextConfig.passAccuracy}% to pass
-                {nextConfig.reversePrompt ? ' · Flag → country mode' : ''}
+                {t('results.upNextDetail', {
+                  rounds: nextConfig.totalRounds,
+                  tier: tierLabel(nextConfig.label),
+                  pass: nextConfig.passAccuracy,
+                  reverse: mode === 'flag' && nextConfig.reversePrompt ? t('results.reverseMode') : '',
+                })}
               </Text>
             </View>
           )}
@@ -158,15 +272,19 @@ export default function ResultsScreen() {
             <GameButton
               label={
                 leveledUp
-                  ? `Play ${region} Level ${regionLevel}`
+                  ? t('results.playLevel', { region: localizedRegion, level: regionLevel })
                   : isEndless
-                    ? `♾️ ${region} Endless Again`
-                    : gameCopy.playAgain
+                    ? t('results.playEndlessAgain', { region: localizedRegion })
+                    : t('results.playAgain')
               }
               variant="success"
               onPress={handlePlayAgain}
             />
-            <GameButton label={gameCopy.changeMode} variant="secondary" onPress={handleChangeMode} />
+            <GameButton
+              label={t('results.backToMenu')}
+              variant="secondary"
+              onPress={handleChangeMode}
+            />
           </View>
         </View>
       </SafeAreaView>
@@ -195,9 +313,7 @@ function StatBox({
 }
 
 const styles = StyleSheet.create({
-  safe: {
-    flex: 1,
-  },
+  safe: { flex: 1 },
   container: {
     flex: 1,
     padding: spacing.lg,
@@ -213,9 +329,7 @@ const styles = StyleSheet.create({
     borderColor: colors.borderOnSurface,
     gap: spacing.sm,
   },
-  emoji: {
-    fontSize: 64,
-  },
+  emoji: { fontSize: 64 },
   title: {
     color: colors.textOnSurface,
     fontSize: 28,
@@ -247,12 +361,10 @@ const styles = StyleSheet.create({
     gap: 2,
   },
   statBoxHighlight: {
-    borderColor: colors.gold,
-    backgroundColor: '#FFFBEB',
+    borderColor: colors.accent,
+    backgroundColor: colors.surfaceSoft,
   },
-  statIcon: {
-    fontSize: 22,
-  },
+  statIcon: { fontSize: 22 },
   statValue: {
     color: colors.textOnSurface,
     fontSize: 18,

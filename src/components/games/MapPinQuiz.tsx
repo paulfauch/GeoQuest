@@ -1,45 +1,45 @@
 import { useCallback, useRef, useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
-import MapView, { Marker, Region } from 'react-native-maps';
 import * as Haptics from 'expo-haptics';
 import type { Question } from '@/types/country';
 import { useGameStore } from '@/store/gameStore';
 import { QuestionHeader } from '@/components/quiz/QuestionHeader';
 import { FeedbackOverlay } from '@/components/quiz/FeedbackOverlay';
-import { isPinCorrect } from '@/engine/geoUtils';
+import { WorldMap, type WorldMapHandle } from '@/components/map/WorldMap';
+import { ENDLESS_MAX_FAILS } from '@/types/flagMode';
 import { colors, spacing } from '@/constants/theme';
+import { getQuestionPrompt, useLocalizedCountry, useTranslation } from '@/i18n';
 
 interface MapPinQuizProps {
   question: Question;
 }
 
-const INITIAL_REGION: Region = {
-  latitude: 20,
-  longitude: 0,
-  latitudeDelta: 120,
-  longitudeDelta: 120,
-};
-
 export function MapPinQuiz({ question }: MapPinQuizProps) {
+  const { t, locale } = useTranslation();
+  const { countryName } = useLocalizedCountry();
   const submitMapPin = useGameStore((s) => s.submitMapPin);
-  const score = useGameStore((s) => s.score);
   const streak = useGameStore((s) => s.streak);
   const currentRound = useGameStore((s) => s.currentRound);
+  const totalRounds = useGameStore((s) => s.totalRounds);
+  const level = useGameStore((s) => s.level);
+  const isEndless = useGameStore((s) => s.isEndless);
+  const region = useGameStore((s) => s.region);
+  const failCount = useGameStore((s) => s.failCount);
 
-  const mapRef = useRef<MapView>(null);
-  const [tapPoint, setTapPoint] = useState<{ lat: number; lng: number } | null>(null);
+  const mapRef = useRef<WorldMapHandle>(null);
+  const [selectedIso, setSelectedIso] = useState<string | null>(null);
   const [showFeedback, setShowFeedback] = useState(false);
   const [wasCorrect, setWasCorrect] = useState(false);
 
-  const handleMapPress = useCallback(
-    async (event: { nativeEvent: { coordinate: { latitude: number; longitude: number } } }) => {
-      if (tapPoint) return;
+  const targetName = countryName(question.target);
+  const prompt = getQuestionPrompt(question, 'map', locale);
 
-      const { latitude, longitude } = event.nativeEvent.coordinate;
-      const tap = { lat: latitude, lng: longitude };
-      const correct = isPinCorrect(tap, question.target);
+  const handleCountryPress = useCallback(
+    async (iso2: string) => {
+      if (selectedIso) return;
 
-      setTapPoint(tap);
+      const correct = iso2 === question.target.iso2;
+      setSelectedIso(iso2);
       setWasCorrect(correct);
       setShowFeedback(true);
 
@@ -49,55 +49,46 @@ export function MapPinQuiz({ question }: MapPinQuizProps) {
 
       setTimeout(() => {
         submitMapPin(correct);
-        setTapPoint(null);
+        setSelectedIso(null);
         setShowFeedback(false);
-        mapRef.current?.animateToRegion(INITIAL_REGION, 500);
+        mapRef.current?.resetView();
       }, 1500);
     },
-    [question.target, submitMapPin, tapPoint],
+    [question.target.iso2, selectedIso, submitMapPin],
   );
 
   return (
     <View style={styles.container}>
       <QuestionHeader
-        prompt={question.prompt}
+        prompt={prompt}
         currentRound={currentRound}
-        score={score}
         streak={streak}
+        totalRounds={totalRounds}
+        level={level}
+        region={region}
+        isEndless={isEndless}
+        failCount={failCount}
+        maxFails={ENDLESS_MAX_FAILS}
       />
       <View style={styles.mapWrapper}>
-        <MapView
+        <WorldMap
           ref={mapRef}
-          style={styles.map}
-          initialRegion={INITIAL_REGION}
-          onPress={handleMapPress}
-          showsUserLocation={false}
-          showsCompass
-        >
-          {tapPoint && (
-            <Marker
-              coordinate={{ latitude: tapPoint.lat, longitude: tapPoint.lng }}
-              pinColor={wasCorrect ? colors.success : colors.error}
-              title="Your tap"
-            />
-          )}
-          {tapPoint && !wasCorrect && (
-            <Marker
-              coordinate={{ latitude: question.target.lat, longitude: question.target.lng }}
-              pinColor={colors.primary}
-              title={question.target.name}
-            />
-          )}
-        </MapView>
-        <Text style={styles.hint}>Pinch to zoom, then tap the country</Text>
+          key={question.target.iso2}
+          selectedIso={selectedIso}
+          selectedCorrect={wasCorrect}
+          highlightIso={selectedIso && !wasCorrect ? question.target.iso2 : null}
+          disabled={selectedIso !== null}
+          onCountryPress={handleCountryPress}
+        />
+        <Text style={styles.hint}>{t('map.hint')}</Text>
       </View>
       <FeedbackOverlay
         visible={showFeedback}
         correct={wasCorrect}
         message={
           wasCorrect
-            ? 'Correct!'
-            : `${question.target.name} is marked in blue`
+            ? t('feedback.correct')
+            : t('map.wrongFeedback', { country: targetName })
         }
       />
     </View>
@@ -115,9 +106,6 @@ const styles = StyleSheet.create({
     overflow: 'hidden',
     borderWidth: 3,
     borderColor: colors.surface,
-  },
-  map: {
-    flex: 1,
   },
   hint: {
     position: 'absolute',

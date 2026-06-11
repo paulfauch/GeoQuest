@@ -20,6 +20,7 @@ export interface Question {
   correctIndex: number;
   prompt: string;
   reversePrompt?: boolean;
+  outlineRotation?: number;
 }
 
 export type RegionFilter = Region | 'World';

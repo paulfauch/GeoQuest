@@ -1,6 +1,9 @@
 import type { Country, GameMode, Question, RegionFilter } from '../types/country';
 import { getCountriesByRegion } from '../data/loadCountries';
 import type { FlagLevelConfig } from './flagLevelConfig';
+import { translate } from '../i18n';
+import { getLocalizedCountryName } from '../i18n/countryLabels';
+import type { SupportedLocale } from '../types/settings';
 
 function shuffle<T>(items: T[]): T[] {
   const copy = [...items];
@@ -15,28 +18,40 @@ function pickRandom<T>(items: T[]): T {
   return items[Math.floor(Math.random() * items.length)];
 }
 
-function buildPrompt(mode: GameMode, country: Country, reversePrompt = false): string {
+function buildPrompt(
+  mode: GameMode,
+  country: Country,
+  reversePrompt = false,
+  locale: SupportedLocale = 'en',
+): string {
   if (mode === 'flag' && reversePrompt) {
-    return 'Which country does this flag belong to?';
+    return translate(locale, 'prompt.flagReverse');
   }
 
   switch (mode) {
     case 'flag':
-      return `Which flag belongs to ${country.name}?`;
+      return translate(locale, 'prompt.flag', {
+        country: getLocalizedCountryName(country, locale),
+      });
     case 'capital':
-      return `What is the capital of ${country.name}?`;
+      return translate(locale, 'prompt.capital', {
+        country: getLocalizedCountryName(country, locale),
+      });
     case 'outline':
-      return 'Which country is this?';
+      return translate(locale, 'prompt.outline');
     case 'map':
-      return `Tap ${country.name} on the map`;
+      return translate(locale, 'prompt.map', {
+        country: getLocalizedCountryName(country, locale),
+      });
     default:
-      return country.name;
+      return getLocalizedCountryName(country, locale);
   }
 }
 
 function filterTargetPool(pool: Country[], config: FlagLevelConfig): Country[] {
+  const minPool = Math.max(config.optionCount, 4);
   const filtered = pool.filter((c) => c.areaKm2 >= config.minTargetAreaKm2);
-  return filtered.length >= 4 ? filtered : pool;
+  return filtered.length >= minPool ? filtered : pool;
 }
 
 function pickDistractors(
@@ -44,37 +59,60 @@ function pickDistractors(
   target: Country,
   config: FlagLevelConfig,
 ): Country[] {
-  let distractorPool = pool.filter((c) => c.iso2 !== target.iso2);
+  const count = Math.max(3, config.optionCount - 1);
+  let distractorPool = pool.filter(
+    (c) => c.iso2 !== target.iso2 && c.areaKm2 >= config.minDistractorAreaKm2,
+  );
+
+  if (distractorPool.length < count) {
+    distractorPool = pool.filter((c) => c.iso2 !== target.iso2);
+  }
 
   if (config.sameRegionDistractors) {
     const sameRegion = distractorPool.filter((c) => c.region === target.region);
-    if (sameRegion.length >= 3) {
+    if (sameRegion.length >= count) {
       distractorPool = sameRegion;
     }
   } else {
     const differentRegion = distractorPool.filter((c) => c.region !== target.region);
-    if (differentRegion.length >= 3) {
+    if (differentRegion.length >= count) {
       distractorPool = differentRegion;
     }
   }
 
-  return shuffle(distractorPool).slice(0, 3);
+  if (config.similarAreaDistractors && target.areaKm2 > 0) {
+    const minArea = target.areaKm2 * 0.25;
+    const maxArea = target.areaKm2 * 4;
+    const similar = distractorPool.filter((c) => c.areaKm2 >= minArea && c.areaKm2 <= maxArea);
+    if (similar.length >= count) {
+      distractorPool = similar;
+    }
+  }
+
+  return shuffle(distractorPool).slice(0, count);
 }
 
-export function generateFlagQuestion(
+function pickOutlineRotation(maxRotation: FlagLevelConfig['outlineMaxRotation']): number {
+  if (maxRotation === 0) return 0;
+  const allowed = [0, 90, 180, 270].filter((deg) => deg <= maxRotation);
+  return allowed[Math.floor(Math.random() * allowed.length)];
+}
+
+export function generateOutlineQuestion(
   region: RegionFilter,
   config: FlagLevelConfig,
   excludeIso2: string[] = [],
+  locale: SupportedLocale = 'en',
 ): Question | null {
   const regionPool = getCountriesByRegion(region).filter((c) => !excludeIso2.includes(c.iso2));
   const pool = filterTargetPool(regionPool, config);
-  if (pool.length < 4) {
+  if (pool.length < config.optionCount) {
     return null;
   }
 
   const target = pickRandom(pool);
   const distractors = pickDistractors(regionPool, target, config);
-  if (distractors.length < 3) {
+  if (distractors.length < config.optionCount - 1) {
     return null;
   }
 
@@ -85,7 +123,88 @@ export function generateFlagQuestion(
     target,
     options,
     correctIndex,
-    prompt: buildPrompt('flag', target, config.reversePrompt),
+    prompt: buildPrompt('outline', target, false, locale),
+    outlineRotation: pickOutlineRotation(config.outlineMaxRotation),
+  };
+}
+
+export function generateMapQuestion(
+  region: RegionFilter,
+  config: FlagLevelConfig,
+  excludeIso2: string[] = [],
+  locale: SupportedLocale = 'en',
+): Question | null {
+  const regionPool = getCountriesByRegion(region).filter((c) => !excludeIso2.includes(c.iso2));
+  const pool = filterTargetPool(regionPool, config);
+  if (pool.length === 0) {
+    return null;
+  }
+
+  const target = pickRandom(pool);
+
+  return {
+    target,
+    options: [target],
+    correctIndex: 0,
+    prompt: buildPrompt('map', target, false, locale),
+  };
+}
+
+export function generateCapitalQuestion(
+  region: RegionFilter,
+  config: FlagLevelConfig,
+  excludeIso2: string[] = [],
+  locale: SupportedLocale = 'en',
+): Question | null {
+  const regionPool = getCountriesByRegion(region).filter((c) => !excludeIso2.includes(c.iso2));
+  const pool = filterTargetPool(regionPool, config);
+  if (pool.length < config.optionCount) {
+    return null;
+  }
+
+  const target = pickRandom(pool);
+  const distractors = pickDistractors(regionPool, target, config);
+  if (distractors.length < config.optionCount - 1) {
+    return null;
+  }
+
+  const options = shuffle([target, ...distractors]);
+  const correctIndex = options.findIndex((c) => c.iso2 === target.iso2);
+
+  return {
+    target,
+    options,
+    correctIndex,
+    prompt: buildPrompt('capital', target, false, locale),
+  };
+}
+
+export function generateFlagQuestion(
+  region: RegionFilter,
+  config: FlagLevelConfig,
+  excludeIso2: string[] = [],
+  locale: SupportedLocale = 'en',
+): Question | null {
+  const regionPool = getCountriesByRegion(region).filter((c) => !excludeIso2.includes(c.iso2));
+  const pool = filterTargetPool(regionPool, config);
+  if (pool.length < config.optionCount) {
+    return null;
+  }
+
+  const target = pickRandom(pool);
+  const distractors = pickDistractors(regionPool, target, config);
+  if (distractors.length < config.optionCount - 1) {
+    return null;
+  }
+
+  const options = shuffle([target, ...distractors]);
+  const correctIndex = options.findIndex((c) => c.iso2 === target.iso2);
+
+  return {
+    target,
+    options,
+    correctIndex,
+    prompt: buildPrompt('flag', target, config.reversePrompt, locale),
     reversePrompt: config.reversePrompt,
   };
 }
@@ -94,6 +213,7 @@ export function generateQuestion(
   mode: GameMode,
   region: RegionFilter,
   excludeIso2: string[] = [],
+  locale: SupportedLocale = 'en',
 ): Question | null {
   const pool = getCountriesByRegion(region).filter((c) => !excludeIso2.includes(c.iso2));
   if (pool.length < 4) {
@@ -110,7 +230,7 @@ export function generateQuestion(
     target,
     options,
     correctIndex,
-    prompt: buildPrompt(mode, target),
+    prompt: buildPrompt(mode, target, false, locale),
   };
 }
 
@@ -119,6 +239,7 @@ export function generateQuestionBatch(
   region: RegionFilter,
   count: number,
   flagLevelConfig?: FlagLevelConfig,
+  locale: SupportedLocale = 'en',
 ): Question[] {
   const questions: Question[] = [];
   const used = new Set<string>();
@@ -128,10 +249,17 @@ export function generateQuestionBatch(
     let question: Question | null = null;
 
     while (attempts < 20) {
-      question =
-        mode === 'flag' && flagLevelConfig
-          ? generateFlagQuestion(region, flagLevelConfig, Array.from(used))
-          : generateQuestion(mode, region, Array.from(used));
+      if (flagLevelConfig && mode === 'flag') {
+        question = generateFlagQuestion(region, flagLevelConfig, Array.from(used), locale);
+      } else if (flagLevelConfig && mode === 'capital') {
+        question = generateCapitalQuestion(region, flagLevelConfig, Array.from(used), locale);
+      } else if (flagLevelConfig && mode === 'outline') {
+        question = generateOutlineQuestion(region, flagLevelConfig, Array.from(used), locale);
+      } else if (flagLevelConfig && mode === 'map') {
+        question = generateMapQuestion(region, flagLevelConfig, Array.from(used), locale);
+      } else {
+        question = generateQuestion(mode, region, Array.from(used), locale);
+      }
 
       if (question && !used.has(question.target.iso2)) {
         used.add(question.target.iso2);

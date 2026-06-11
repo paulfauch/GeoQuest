@@ -1,33 +1,36 @@
-import { useCallback, useMemo, useState } from 'react';
+import { useCallback, useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
-import { Image } from 'expo-image';
 import * as Haptics from 'expo-haptics';
+import { OutlineImage } from '@/components/quiz/OutlineImage';
 import type { Question } from '@/types/country';
 import { useGameStore } from '@/store/gameStore';
 import { QuestionHeader } from '@/components/quiz/QuestionHeader';
 import { OptionGrid } from '@/components/quiz/OptionGrid';
 import { FeedbackOverlay } from '@/components/quiz/FeedbackOverlay';
+import { ENDLESS_MAX_FAILS } from '@/types/flagMode';
 import { colors, spacing } from '@/constants/theme';
+import { getQuestionPrompt, useLocalizedCountry, useTranslation } from '@/i18n';
 
 interface OutlineQuizProps {
   question: Question;
 }
 
-const ROTATIONS = [0, 90, 180, 270];
-
 export function OutlineQuiz({ question }: OutlineQuizProps) {
+  const { t, locale } = useTranslation();
+  const { countryName } = useLocalizedCountry();
   const submitAnswer = useGameStore((s) => s.submitAnswer);
-  const score = useGameStore((s) => s.score);
   const streak = useGameStore((s) => s.streak);
   const currentRound = useGameStore((s) => s.currentRound);
+  const totalRounds = useGameStore((s) => s.totalRounds);
+  const level = useGameStore((s) => s.level);
+  const isEndless = useGameStore((s) => s.isEndless);
+  const region = useGameStore((s) => s.region);
+  const failCount = useGameStore((s) => s.failCount);
 
   const [selected, setSelected] = useState<number | null>(null);
   const [showFeedback, setShowFeedback] = useState(false);
 
-  const rotation = useMemo(
-    () => ROTATIONS[Math.floor(Math.random() * ROTATIONS.length)],
-    [question.target.iso2, currentRound],
-  );
+  const rotation = question.outlineRotation ?? 0;
 
   const handleSelect = useCallback(
     async (index: number) => {
@@ -47,21 +50,24 @@ export function OutlineQuiz({ question }: OutlineQuizProps) {
     [question.correctIndex, selected, submitAnswer],
   );
 
+  const targetName = countryName(question.target);
+  const prompt = getQuestionPrompt(question, 'outline', locale);
+
   return (
     <View style={styles.container}>
       <QuestionHeader
-        prompt={question.prompt}
+        prompt={prompt}
         currentRound={currentRound}
-        score={score}
         streak={streak}
+        totalRounds={totalRounds}
+        level={level}
+        region={region}
+        isEndless={isEndless}
+        failCount={failCount}
+        maxFails={ENDLESS_MAX_FAILS}
       />
       <View style={styles.outlineContainer}>
-        <Image
-          source={{ uri: question.target.outlineUrl }}
-          style={[styles.outline, { transform: [{ rotate: `${rotation}deg` }] }]}
-          contentFit="contain"
-          cachePolicy="disk"
-        />
+        <OutlineImage iso2={question.target.iso2} rotation={rotation} />
       </View>
       <OptionGrid
         keys={question.options.map((c) => c.iso2)}
@@ -73,7 +79,7 @@ export function OutlineQuiz({ question }: OutlineQuizProps) {
       >
         {question.options.map((country) => (
           <Text key={country.iso2} style={styles.countryName} numberOfLines={2}>
-            {country.name}
+            {countryName(country)}
           </Text>
         ))}
       </OptionGrid>
@@ -82,8 +88,8 @@ export function OutlineQuiz({ question }: OutlineQuizProps) {
         correct={selected === question.correctIndex}
         message={
           selected === question.correctIndex
-            ? 'Correct!'
-            : `It was ${question.target.name}`
+            ? t('feedback.correct')
+            : t('feedback.wrongAnswer', { answer: targetName })
         }
       />
     </View>
@@ -104,10 +110,6 @@ const styles = StyleSheet.create({
     padding: spacing.md,
     borderWidth: 2,
     borderColor: colors.borderOnSurface,
-  },
-  outline: {
-    width: '100%',
-    height: '100%',
   },
   countryName: {
     color: colors.textOnSurface,

@@ -5,6 +5,7 @@ import { useLocalSearchParams, useRouter } from 'expo-router';
 import { FlagQuiz } from '@/components/games/FlagQuiz';
 import { CapitalQuiz } from '@/components/games/CapitalQuiz';
 import { OutlineQuiz } from '@/components/games/OutlineQuiz';
+import { GameTopBar } from '@/components/ui/GameTopBar';
 import { ScreenBackground } from '@/components/ui/ScreenBackground';
 import { useGameStore } from '@/store/gameStore';
 import { colors, spacing } from '@/constants/theme';
@@ -24,7 +25,10 @@ export default function GameScreen() {
   const questions = useGameStore((s) => s.questions);
   const currentRound = useGameStore((s) => s.currentRound);
   const isFinished = useGameStore((s) => s.isFinished);
+  const score = useGameStore((s) => s.score);
+  const lastStartOptions = useGameStore((s) => s.lastStartOptions);
   const startGame = useGameStore((s) => s.startGame);
+  const reset = useGameStore((s) => s.reset);
 
   useEffect(() => {
     if (!gameMode) {
@@ -32,15 +36,20 @@ export default function GameScreen() {
       return;
     }
     if (questions.length === 0) {
-      startGame(gameMode);
+      startGame(gameMode, lastStartOptions ?? undefined);
     }
-  }, [gameMode, questions.length, router, startGame]);
+  }, [gameMode, questions.length, router, startGame, lastStartOptions]);
 
   useEffect(() => {
     if (isFinished) {
       router.replace('/results');
     }
   }, [isFinished, router]);
+
+  const handleBack = () => {
+    reset();
+    router.replace('/');
+  };
 
   if (!gameMode || questions.length === 0) {
     return (
@@ -68,7 +77,7 @@ export default function GameScreen() {
       case 'flag':
         return <FlagQuiz key={`${currentRound}-${question.target.iso2}`} question={question} />;
       case 'capital':
-        return <CapitalQuiz question={question} />;
+        return <CapitalQuiz key={`${currentRound}-${question.target.iso2}`} question={question} />;
       case 'outline':
         return <OutlineQuiz question={question} />;
       case 'map':
@@ -90,8 +99,9 @@ export default function GameScreen() {
 
   return (
     <ScreenBackground>
-      <SafeAreaView style={styles.game} edges={['bottom']}>
-        {quiz}
+      <SafeAreaView style={styles.game} edges={['top', 'bottom']}>
+        <GameTopBar mode={gameMode} score={score} onBack={handleBack} />
+        <View style={styles.quizFrame}>{quiz}</View>
       </SafeAreaView>
     </ScreenBackground>
   );
@@ -106,6 +116,12 @@ const styles = StyleSheet.create({
   },
   game: {
     flex: 1,
-    padding: spacing.lg,
+    paddingHorizontal: spacing.lg,
+    paddingBottom: spacing.lg,
+    overflow: 'hidden',
+  },
+  quizFrame: {
+    flex: 1,
+    overflow: 'hidden',
   },
 });

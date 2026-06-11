@@ -1,13 +1,13 @@
 import { StyleSheet, Text, View } from 'react-native';
 import { colors, radius, spacing } from '@/constants/theme';
+import { StatPill } from '@/components/ui/StatPill';
+import { useTranslation, useRegionName } from '@/i18n';
 import type { RegionFilter } from '@/types/country';
 import { TOTAL_ROUNDS } from '@/types/country';
-import { StatPill } from '@/components/ui/StatPill';
 
 interface QuestionHeaderProps {
   prompt: string;
   currentRound: number;
-  score: number;
   streak: number;
   totalRounds?: number;
   level?: number | null;
@@ -22,7 +22,6 @@ interface QuestionHeaderProps {
 export function QuestionHeader({
   prompt,
   currentRound,
-  score,
   streak,
   totalRounds = TOTAL_ROUNDS,
   level,
@@ -33,6 +32,8 @@ export function QuestionHeader({
   failCount = 0,
   maxFails = 3,
 }: QuestionHeaderProps) {
+  const { t } = useTranslation();
+  const regionName = useRegionName();
   const progress = isEndless ? 0 : (currentRound / totalRounds) * 100;
   const showTimer = timeLeft != null && timeLimit != null;
   const timerRatio = showTimer ? timeLeft / timeLimit : 0;
@@ -42,22 +43,28 @@ export function QuestionHeader({
     <View style={styles.container}>
       <View style={styles.hud}>
         {region != null && (
-          <StatPill icon="🗺️" label="Region" value={region} accent={colors.primaryLight} />
+          <StatPill
+            icon="🗺️"
+            label={t('common.region')}
+            value={regionName(region)}
+            accent={colors.primaryLight}
+            compact
+          />
         )}
         {level != null && !isEndless && (
-          <StatPill icon="🎮" label="Level" value={level} accent={colors.primary} />
+          <StatPill icon="🎮" label={t('common.level')} value={level} accent={colors.primary} compact />
         )}
-        <StatPill icon="⭐" label="Score" value={score} accent={colors.gold} />
         {isEndless && (
           <StatPill
             icon="💔"
-            label="Misses"
+            label={t('common.misses')}
             value={`${failCount}/${maxFails}`}
             accent={failCount >= maxFails - 1 ? colors.error : colors.textMutedOnSurface}
+            compact
           />
         )}
         {streak > 1 && (
-          <StatPill icon="🔥" label="Streak" value={streak} accent={colors.warning} />
+          <StatPill icon="🔥" label={t('common.streak')} value={streak} accent={colors.warning} compact />
         )}
       </View>
 
@@ -73,24 +80,22 @@ export function QuestionHeader({
             ]}
           />
           <Text style={[styles.timerLabel, timerUrgent && styles.timerLabelUrgent]}>
-            ⏱️ {timeLeft}s · answer fast for bonus pts!
+            {t('quiz.timer', { time: timeLeft })}
           </Text>
         </View>
       )}
 
       <View style={styles.progressTrack}>
-        {!isEndless && (
-          <View style={[styles.progressFill, { width: `${progress}%` }]} />
-        )}
+        {!isEndless && <View style={[styles.progressFill, { width: `${progress}%` }]} />}
         <Text style={styles.progressLabel}>
           {isEndless
-            ? `Question ${currentRound + 1} · Endless ♾️`
-            : `Question ${currentRound + 1} of ${totalRounds}`}
+            ? t('quiz.questionEndless', { current: currentRound + 1 })
+            : t('quiz.questionOf', { current: currentRound + 1, total: totalRounds })}
         </Text>
       </View>
 
       <View style={styles.promptCard}>
-        <Text style={styles.promptLabel}>🧠 Your challenge</Text>
+        <Text style={styles.promptLabel}>{t('quiz.challenge')}</Text>
         <Text style={styles.prompt}>{prompt}</Text>
       </View>
     </View>
@@ -99,7 +104,7 @@ export function QuestionHeader({
 
 const styles = StyleSheet.create({
   container: {
-    gap: spacing.md,
+    gap: spacing.sm + 2,
   },
   hud: {
     flexDirection: 'row',
@@ -107,13 +112,13 @@ const styles = StyleSheet.create({
     gap: spacing.sm,
   },
   progressTrack: {
-    height: 28,
-    backgroundColor: colors.surfaceDark,
+    height: 26,
+    backgroundColor: colors.surfaceGlass,
     borderRadius: radius.full,
     overflow: 'hidden',
     justifyContent: 'center',
     borderWidth: 2,
-    borderColor: colors.border,
+    borderColor: colors.surfaceGlassBorder,
   },
   progressFill: {
     position: 'absolute',
@@ -132,8 +137,8 @@ const styles = StyleSheet.create({
     letterSpacing: 0.3,
   },
   timerTrack: {
-    height: 32,
-    backgroundColor: colors.surfaceDark,
+    height: 30,
+    backgroundColor: colors.surfaceGlass,
     borderRadius: radius.full,
     overflow: 'hidden',
     justifyContent: 'center',
@@ -171,15 +176,15 @@ const styles = StyleSheet.create({
   },
   promptLabel: {
     color: colors.textMutedOnSurface,
-    fontSize: 12,
+    fontSize: 11,
     fontWeight: '700',
     textTransform: 'uppercase',
     letterSpacing: 0.8,
   },
   prompt: {
     color: colors.textOnSurface,
-    fontSize: 20,
+    fontSize: 19,
     fontWeight: '800',
-    lineHeight: 26,
+    lineHeight: 25,
   },
 });

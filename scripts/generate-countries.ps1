@@ -16,7 +16,7 @@ $countries = $raw |
       region    = $_.region
       areaKm2   = [double]$_.area_sq_km
       flagUrl   = "https://flagcdn.com/w160/$($_.iso2.ToLower()).png"
-      outlineUrl = "https://raw.githubusercontent.com/djaiss/mapsicon/master/all/$($_.iso2.ToLower())/$($_.iso2.ToLower()).png"
+      outlineUrl = "https://raw.githubusercontent.com/djaiss/mapsicon/master/all/$($_.iso2.ToLower())/128.png"
     }
   }
 

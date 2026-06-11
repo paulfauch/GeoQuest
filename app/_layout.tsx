@@ -1,16 +1,69 @@
 import 'react-native-gesture-handler';
+import { useEffect } from 'react';
+import { Platform, StyleSheet } from 'react-native';
+import * as Linking from 'expo-linking';
 import { Stack } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
+import * as NavigationBar from 'expo-navigation-bar';
+import * as SystemUI from 'expo-system-ui';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
-import { StyleSheet } from 'react-native';
 import { colors } from '@/constants/theme';
+import { useProgressStore } from '@/store/progressStore';
+import { useSettingsStore } from '@/store/settingsStore';
+import { useProfileStatsStore } from '@/store/profileStatsStore';
+import { useAuthStore } from '@/store/authStore';
+
+const NAV_BAR_COLOR = colors.gradientEnd;
+
+async function applySystemChrome() {
+  await SystemUI.setBackgroundColorAsync(NAV_BAR_COLOR);
+  if (Platform.OS === 'android') {
+    await NavigationBar.setBackgroundColorAsync(NAV_BAR_COLOR);
+    await NavigationBar.setButtonStyleAsync('light');
+  }
+}
 
 export default function RootLayout() {
+  const hydrateProgress = useProgressStore((s) => s.hydrate);
+  const hydrateSettings = useSettingsStore((s) => s.hydrate);
+  const hydrateProfileStats = useProfileStatsStore((s) => s.hydrate);
+  const hydrateAuth = useAuthStore((s) => s.hydrate);
+  const handleOAuthCallback = useAuthStore((s) => s.handleOAuthCallback);
+
+  useEffect(() => {
+    async function boot() {
+      await Promise.all([hydrateProgress(), hydrateSettings(), hydrateProfileStats()]);
+      await hydrateAuth();
+    }
+    boot();
+  }, [hydrateProgress, hydrateSettings, hydrateProfileStats, hydrateAuth]);
+
+  useEffect(() => {
+    async function handleUrl(url: string) {
+      if (!url.includes('access_token') && !url.includes('code=')) return;
+      await handleOAuthCallback(url);
+    }
+
+    Linking.getInitialURL().then((url) => {
+      if (url) handleUrl(url);
+    });
+
+    const subscription = Linking.addEventListener('url', ({ url }) => {
+      handleUrl(url);
+    });
+
+    return () => subscription.remove();
+  }, [handleOAuthCallback]);
+
+  useEffect(() => {
+    applySystemChrome();
+  }, []);
+
   return (
     <GestureHandlerRootView style={styles.root}>
-      <SafeAreaProvider>
-        <StatusBar style="light" />
+      <SafeAreaProvider style={styles.root}>
+        <StatusBar style="light" backgroundColor={NAV_BAR_COLOR} />
         <Stack
           screenOptions={{
             headerStyle: { backgroundColor: colors.gradientStart },
@@ -21,6 +74,8 @@ export default function RootLayout() {
           }}
         >
           <Stack.Screen name="index" options={{ title: 'GeoQuest', headerShown: false }} />
+          <Stack.Screen name="profile" options={{ headerShown: false }} />
+          <Stack.Screen name="auth/callback" options={{ headerShown: false }} />
           <Stack.Screen name="game/[mode]" options={{ headerShown: false }} />
           <Stack.Screen name="results" options={{ title: 'Results', headerShown: false }} />
         </Stack>
@@ -32,6 +87,6 @@ export default function RootLayout() {
 const styles = StyleSheet.create({
   root: {
     flex: 1,
-    backgroundColor: colors.gradientStart,
+    backgroundColor: NAV_BAR_COLOR,
   },
 });

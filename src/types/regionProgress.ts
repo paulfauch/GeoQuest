@@ -1,11 +1,22 @@
 import { REGIONS, type RegionFilter } from './country';
+import { MAX_FLAG_LEVEL } from './flagMode';
 
 export type FlagLevelsByRegion = Record<RegionFilter, number>;
 export type EndlessBestByRegion = Record<RegionFilter, number>;
+export type CapitalLevelsByRegion = FlagLevelsByRegion;
+export type CapitalEndlessBestByRegion = EndlessBestByRegion;
+export type OutlineLevelsByRegion = FlagLevelsByRegion;
+export type OutlineEndlessBestByRegion = EndlessBestByRegion;
+export type MapLevelsByRegion = FlagLevelsByRegion;
+export type MapEndlessBestByRegion = EndlessBestByRegion;
 
 export function createDefaultFlagLevels(): FlagLevelsByRegion {
   return Object.fromEntries(REGIONS.map((r) => [r, 1])) as FlagLevelsByRegion;
 }
+
+export const createDefaultCapitalLevels = createDefaultFlagLevels;
+export const createDefaultOutlineLevels = createDefaultFlagLevels;
+export const createDefaultMapLevels = createDefaultFlagLevels;
 
 export function createDefaultEndlessBest(): EndlessBestByRegion {
   return Object.fromEntries(REGIONS.map((r) => [r, 0])) as EndlessBestByRegion;
@@ -43,4 +54,41 @@ export function parseEndlessBest(raw: string | null): EndlessBestByRegion | null
   } catch {
     return null;
   }
+}
+
+export function completedLevelsForRegion(unlockedLevel: number): number {
+  return Math.min(Math.max(0, unlockedLevel - 1), MAX_FLAG_LEVEL);
+}
+
+export function totalFlagLevelsPerRegion(): number {
+  return MAX_FLAG_LEVEL;
+}
+
+export function totalFlagLevelsAllRegions(): number {
+  return REGIONS.length * MAX_FLAG_LEVEL;
+}
+
+export function totalQuizLevelsAllRegions(): number {
+  return totalFlagLevelsAllRegions() * 4;
+}
+
+export function computeLevelsCompleted(flagLevels: FlagLevelsByRegion): number {
+  return REGIONS.reduce((sum, region) => sum + completedLevelsForRegion(flagLevels[region]), 0);
+}
+
+export function computeCombinedLevelsCompleted(
+  flagLevels: FlagLevelsByRegion,
+  capitalLevels: CapitalLevelsByRegion,
+  outlineLevels?: OutlineLevelsByRegion,
+  mapLevels?: MapLevelsByRegion,
+): number {
+  let total =
+    computeLevelsCompleted(flagLevels) + computeLevelsCompleted(capitalLevels);
+  if (outlineLevels) total += computeLevelsCompleted(outlineLevels);
+  if (mapLevels) total += computeLevelsCompleted(mapLevels);
+  return total;
+}
+
+export function formatLevelProgress(completed: number, total: number): string {
+  return `${completed}/${total}`;
 }

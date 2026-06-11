@@ -21,6 +21,8 @@ export function OptionGrid({
   showResult = false,
   correctIndex,
 }: OptionGridProps) {
+  const compact = children.length > 4;
+
   return (
     <View style={styles.grid}>
       {children.map((child, index) => {
@@ -35,6 +37,7 @@ export function OptionGrid({
             onPress={() => onSelect(index)}
             style={({ pressed }) => [
               styles.option,
+              compact && styles.optionCompact,
               shadows.card,
               pressed && !disabled && styles.pressed,
               isSelected && styles.selected,
@@ -59,24 +62,30 @@ const styles = StyleSheet.create({
   },
   option: {
     width: '47%',
-    minHeight: 124,
+    minHeight: 118,
     backgroundColor: colors.surface,
     borderRadius: radius.lg,
     borderWidth: 3,
     borderColor: colors.borderOnSurface,
-    borderBottomWidth: 6,
+    borderBottomWidth: 5,
     overflow: 'hidden',
     alignItems: 'stretch',
     justifyContent: 'center',
     padding: spacing.sm,
   },
+  optionCompact: {
+    width: '31%',
+    minHeight: 92,
+    padding: spacing.xs,
+  },
   pressed: {
-    transform: [{ translateY: 3 }],
+    transform: [{ translateY: 2 }],
     borderBottomWidth: 3,
+    opacity: 0.95,
   },
   selected: {
     borderColor: colors.primary,
-    backgroundColor: '#EEF2FF',
+    backgroundColor: colors.surfaceSoft,
   },
   correct: {
     borderColor: colors.success,

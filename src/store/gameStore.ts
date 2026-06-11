@@ -1,11 +1,13 @@
 import { create } from 'zustand';
 import type { GameMode, Question, RegionFilter } from '../types/country';
 import { TOTAL_ROUNDS } from '../types/country';
-import type { FlagPlayMode } from '../types/flagMode';
+import type { QuizPlayMode } from '../types/flagMode';
 import { ENDLESS_MAX_FAILS } from '../types/flagMode';
 import { calculatePoints } from '../engine/scoring';
+import { FLAG_TIME_LIMIT_SEC } from '../engine/scoring';
 import { getEndlessFlagConfig, getFlagLevelConfig, type FlagLevelConfig } from '../engine/flagLevelConfig';
 import { useProgressStore } from './progressStore';
+import { useSettingsStore } from './settingsStore';
 
 interface AnswerRecord {
   question: Question;
@@ -15,8 +17,16 @@ interface AnswerRecord {
 
 export interface StartGameOptions {
   flagLevel?: number;
-  flagPlayMode?: FlagPlayMode;
+  flagPlayMode?: QuizPlayMode;
+  capitalLevel?: number;
+  capitalPlayMode?: QuizPlayMode;
+  outlineLevel?: number;
+  outlinePlayMode?: QuizPlayMode;
+  mapLevel?: number;
+  mapPlayMode?: QuizPlayMode;
 }
+
+type LeveledGameMode = 'flag' | 'capital' | 'outline' | 'map';
 
 interface GameState {
   mode: GameMode | null;
@@ -27,8 +37,9 @@ interface GameState {
   level: number | null;
   passAccuracy: number | null;
   scoreMultiplier: number;
+  timeLimitSec: number;
   isEndless: boolean;
-  flagPlayMode: FlagPlayMode | null;
+  playMode: QuizPlayMode | null;
   failCount: number;
   score: number;
   streak: number;
@@ -45,20 +56,92 @@ interface GameState {
   reset: () => void;
 }
 
-function appendNextFlagQuestion(
+const LEVELED_MODES: LeveledGameMode[] = ['flag', 'capital', 'outline', 'map'];
+
+function isLeveledMode(mode: GameMode): mode is LeveledGameMode {
+  return LEVELED_MODES.includes(mode as LeveledGameMode);
+}
+
+function usesTimedScoring(mode: GameMode | null): boolean {
+  return mode === 'flag' || mode === 'capital';
+}
+
+function getPlayMode(mode: GameMode, options?: StartGameOptions): QuizPlayMode | null {
+  switch (mode) {
+    case 'flag':
+      return options?.flagPlayMode ?? 'level';
+    case 'capital':
+      return options?.capitalPlayMode ?? 'level';
+    case 'outline':
+      return options?.outlinePlayMode ?? 'level';
+    case 'map':
+      return options?.mapPlayMode ?? 'level';
+    default:
+      return null;
+  }
+}
+
+function getMaxUnlockedLevel(mode: LeveledGameMode, region: RegionFilter): number {
+  const progress = useProgressStore.getState();
+  switch (mode) {
+    case 'flag':
+      return progress.getFlagLevel(region);
+    case 'capital':
+      return progress.getCapitalLevel(region);
+    case 'outline':
+      return progress.getOutlineLevel(region);
+    case 'map':
+      return progress.getMapLevel(region);
+  }
+}
+
+function getChosenLevel(
+  mode: LeveledGameMode,
+  region: RegionFilter,
+  options?: StartGameOptions,
+): number | undefined {
+  switch (mode) {
+    case 'flag':
+      return options?.flagLevel ?? getMaxUnlockedLevel(mode, region);
+    case 'capital':
+      return options?.capitalLevel ?? getMaxUnlockedLevel(mode, region);
+    case 'outline':
+      return options?.outlineLevel ?? getMaxUnlockedLevel(mode, region);
+    case 'map':
+      return options?.mapLevel ?? getMaxUnlockedLevel(mode, region);
+  }
+}
+
+function appendNextLeveledQuestion(
+  mode: LeveledGameMode,
   questions: Question[],
   region: RegionFilter,
   config: FlagLevelConfig,
 ): Question[] {
-  const { generateFlagQuestion } =
-    require('../engine/quizEngine') as typeof import('../engine/quizEngine');
+  const {
+    generateFlagQuestion,
+    generateCapitalQuestion,
+    generateOutlineQuestion,
+    generateMapQuestion,
+  } = require('../engine/quizEngine') as typeof import('../engine/quizEngine');
+  const locale = useSettingsStore.getState().locale;
+
+  const generate =
+    mode === 'capital'
+      ? generateCapitalQuestion
+      : mode === 'outline'
+        ? generateOutlineQuestion
+        : mode === 'map'
+          ? generateMapQuestion
+          : generateFlagQuestion;
+
   const used = questions.map((q) => q.target.iso2);
-  let nextQuestion = generateFlagQuestion(region, config, used);
+  let nextQuestion = generate(region, config, used, locale);
   if (!nextQuestion) {
-    nextQuestion = generateFlagQuestion(region, config, []);
+    nextQuestion = generate(region, config, [], locale);
   }
   if (!nextQuestion && region !== 'World') {
-    nextQuestion = generateFlagQuestion('World', config, used);
+    nextQuestion = generate('World', config, used, locale);
   }
   return nextQuestion ? [...questions, nextQuestion] : questions;
 }
@@ -67,23 +150,156 @@ function buildInitialQuestions(
   mode: GameMode,
   region: RegionFilter,
   totalRounds: number,
-  flagLevelConfig?: FlagLevelConfig,
+  levelConfig?: FlagLevelConfig,
+  isEndless = false,
 ): Question[] {
-  const { generateQuestionBatch, generateFlagQuestion } =
-    require('../engine/quizEngine') as typeof import('../engine/quizEngine');
+  const {
+    generateQuestionBatch,
+    generateFlagQuestion,
+    generateCapitalQuestion,
+    generateOutlineQuestion,
+    generateMapQuestion,
+  } = require('../engine/quizEngine') as typeof import('../engine/quizEngine');
+  const locale = useSettingsStore.getState().locale;
 
-  if (mode === 'flag' && flagLevelConfig) {
-    const question = generateFlagQuestion(region, flagLevelConfig, []);
+  if (isLeveledMode(mode) && levelConfig && isEndless) {
+    const generate =
+      mode === 'capital'
+        ? generateCapitalQuestion
+        : mode === 'outline'
+          ? generateOutlineQuestion
+          : mode === 'map'
+            ? generateMapQuestion
+            : generateFlagQuestion;
+    const question = generate(region, levelConfig, [], locale);
     if (question) return [question];
-    const fallback = generateFlagQuestion('World', flagLevelConfig, []);
+    const fallback = generate('World', levelConfig, [], locale);
     return fallback ? [fallback] : [];
   }
 
-  let questions = generateQuestionBatch(mode, region, totalRounds, flagLevelConfig);
+  if (isLeveledMode(mode) && levelConfig) {
+    let questions = generateQuestionBatch(mode, region, totalRounds, levelConfig, locale);
+    if (questions.length === 0 && region !== 'World') {
+      questions = generateQuestionBatch(mode, 'World', totalRounds, levelConfig, locale);
+    }
+    return questions;
+  }
+
+  let questions = generateQuestionBatch(mode, region, totalRounds, levelConfig, locale);
   if (questions.length === 0 && region !== 'World') {
-    questions = generateQuestionBatch(mode, 'World', totalRounds, flagLevelConfig);
+    questions = generateQuestionBatch(mode, 'World', totalRounds, levelConfig, locale);
   }
   return questions;
+}
+
+function resolveLevelConfig(
+  mode: GameMode,
+  region: RegionFilter,
+  options?: StartGameOptions,
+  isEndless = false,
+): {
+  levelConfig?: FlagLevelConfig;
+  level: number | null;
+  passAccuracy: number | null;
+  totalRounds: number;
+  scoreMultiplier: number;
+  timeLimitSec: number;
+} {
+  if (!isLeveledMode(mode)) {
+    return {
+      level: null,
+      passAccuracy: null,
+      totalRounds: TOTAL_ROUNDS,
+      scoreMultiplier: 1,
+      timeLimitSec: FLAG_TIME_LIMIT_SEC,
+    };
+  }
+
+  if (isEndless) {
+    const levelConfig = getEndlessFlagConfig(0);
+    return {
+      levelConfig,
+      level: null,
+      passAccuracy: null,
+      totalRounds: 1,
+      scoreMultiplier: levelConfig.scoreMultiplier,
+      timeLimitSec: levelConfig.timeLimitSec,
+    };
+  }
+
+  const maxUnlocked = getMaxUnlockedLevel(mode, region);
+  const chosenLevel = Math.min(Math.max(1, getChosenLevel(mode, region, options) ?? maxUnlocked), maxUnlocked);
+  const levelConfig = getFlagLevelConfig(chosenLevel);
+
+  return {
+    levelConfig,
+    level: chosenLevel,
+    passAccuracy: levelConfig.passAccuracy,
+    totalRounds: levelConfig.totalRounds,
+    scoreMultiplier: levelConfig.scoreMultiplier,
+    timeLimitSec: levelConfig.timeLimitSec,
+  };
+}
+
+function endlessDifficultyPatch(correctCount: number): Pick<GameState, 'scoreMultiplier' | 'timeLimitSec'> {
+  const config = getEndlessFlagConfig(correctCount);
+  return {
+    scoreMultiplier: config.scoreMultiplier,
+    timeLimitSec: config.timeLimitSec,
+  };
+}
+
+function finishLeveledEndless(
+  mode: LeveledGameMode,
+  correct: boolean,
+  state: GameState,
+  question: Question,
+): Partial<GameState> {
+  const {
+    questions,
+    currentRound,
+    streak,
+    score,
+    bestStreak,
+    correctCount,
+    answers,
+    region,
+    failCount,
+    scoreMultiplier,
+  } = state;
+
+  const newStreak = correct ? streak + 1 : 0;
+  const newCorrectCount = correctCount + (correct ? 1 : 0);
+  const newFailCount = correct ? failCount : failCount + 1;
+  const points = correct ? calculatePoints(streak, scoreMultiplier) : 0;
+  const nextRound = currentRound + 1;
+  let finished = false;
+  let nextQuestions = questions;
+  let difficultyPatch: Pick<GameState, 'scoreMultiplier' | 'timeLimitSec'> = {};
+
+  if (newFailCount >= ENDLESS_MAX_FAILS) {
+    finished = true;
+  } else {
+    const config = getEndlessFlagConfig(newCorrectCount);
+    nextQuestions = appendNextLeveledQuestion(mode, questions, region, config);
+    difficultyPatch = endlessDifficultyPatch(newCorrectCount);
+  }
+
+  return {
+    questions: nextQuestions,
+    score: score + points,
+    streak: newStreak,
+    bestStreak: Math.max(bestStreak, newStreak),
+    correctCount: newCorrectCount,
+    failCount: newFailCount,
+    answers: [
+      ...answers,
+      { question, selectedIndex: correct ? question.correctIndex : -1, correct },
+    ],
+    currentRound: nextRound,
+    isFinished: finished,
+    ...difficultyPatch,
+  };
 }
 
 export const useGameStore = create<GameState>((set, get) => ({
@@ -95,8 +311,9 @@ export const useGameStore = create<GameState>((set, get) => ({
   level: null,
   passAccuracy: null,
   scoreMultiplier: 1,
+  timeLimitSec: FLAG_TIME_LIMIT_SEC,
   isEndless: false,
-  flagPlayMode: null,
+  playMode: null,
   failCount: 0,
   score: 0,
   streak: 0,
@@ -110,38 +327,18 @@ export const useGameStore = create<GameState>((set, get) => ({
 
   startGame: (mode, options) => {
     const { region } = get();
-    const flagPlayMode = mode === 'flag' ? (options?.flagPlayMode ?? 'level') : null;
-    const isEndless = flagPlayMode === 'endless';
+    const playMode = getPlayMode(mode, options);
+    const isEndless = playMode === 'endless';
+    const { levelConfig, level, passAccuracy, totalRounds, scoreMultiplier, timeLimitSec } = resolveLevelConfig(
+      mode,
+      region,
+      options,
+      isEndless,
+    );
 
-    let totalRounds = TOTAL_ROUNDS;
-    let level: number | null = null;
-    let passAccuracy: number | null = null;
-    let scoreMultiplier = 1;
-    let flagLevelConfig: FlagLevelConfig | undefined;
-
-    if (mode === 'flag') {
-      if (isEndless) {
-        flagLevelConfig = getEndlessFlagConfig(0);
-        totalRounds = 1;
-        passAccuracy = null;
-        scoreMultiplier = flagLevelConfig.scoreMultiplier;
-      } else {
-        const maxUnlocked = useProgressStore.getState().getFlagLevel(region);
-        const chosenLevel = Math.min(
-          Math.max(1, options?.flagLevel ?? maxUnlocked),
-          maxUnlocked,
-        );
-        flagLevelConfig = getFlagLevelConfig(chosenLevel);
-        level = chosenLevel;
-        scoreMultiplier = flagLevelConfig.scoreMultiplier;
-        totalRounds = flagLevelConfig.totalRounds;
-        passAccuracy = flagLevelConfig.passAccuracy;
-      }
-    }
-
-    let questions = buildInitialQuestions(mode, region, totalRounds, flagLevelConfig);
-    if (questions.length === 0 && region !== 'World' && mode === 'flag' && flagLevelConfig) {
-      questions = buildInitialQuestions(mode, 'World', totalRounds, flagLevelConfig);
+    let questions = buildInitialQuestions(mode, region, totalRounds, levelConfig, isEndless);
+    if (questions.length === 0 && region !== 'World' && isLeveledMode(mode) && levelConfig) {
+      questions = buildInitialQuestions(mode, 'World', totalRounds, levelConfig, isEndless);
     }
 
     set({
@@ -152,8 +349,9 @@ export const useGameStore = create<GameState>((set, get) => ({
       level,
       passAccuracy,
       scoreMultiplier,
+      timeLimitSec,
       isEndless,
-      flagPlayMode,
+      playMode,
       failCount: 0,
       score: 0,
       streak: 0,
@@ -178,37 +376,40 @@ export const useGameStore = create<GameState>((set, get) => ({
       answers,
       totalRounds,
       scoreMultiplier,
+      timeLimitSec,
       isEndless,
       region,
       failCount,
     } = state;
 
     const question = questions[currentRound];
-    if (!question) return;
+    if (!question || !mode) return;
 
     const correct = selectedIndex >= 0 && selectedIndex === question.correctIndex;
     const newStreak = correct ? streak + 1 : 0;
     const newCorrectCount = correctCount + (correct ? 1 : 0);
     const newFailCount = correct ? failCount : failCount + 1;
-    const points =
-      correct
-        ? calculatePoints(
-            streak,
-            scoreMultiplier,
-            mode === 'flag' ? timeRemainingSec : undefined,
-          )
-        : 0;
+    const points = correct
+      ? calculatePoints(
+          streak,
+          scoreMultiplier,
+          usesTimedScoring(mode) ? timeRemainingSec : undefined,
+          timeLimitSec,
+        )
+      : 0;
 
     const nextRound = currentRound + 1;
     let finished = !isEndless && nextRound >= totalRounds;
     let nextQuestions = questions;
+    let difficultyPatch: Pick<GameState, 'scoreMultiplier' | 'timeLimitSec'> = {};
 
-    if (mode === 'flag' && isEndless) {
+    if (isLeveledMode(mode) && isEndless) {
       if (newFailCount >= ENDLESS_MAX_FAILS) {
         finished = true;
       } else {
         const config = getEndlessFlagConfig(newCorrectCount);
-        nextQuestions = appendNextFlagQuestion(questions, region, config);
+        nextQuestions = appendNextLeveledQuestion(mode, questions, region, config);
+        difficultyPatch = endlessDifficultyPatch(newCorrectCount);
       }
     }
 
@@ -222,15 +423,22 @@ export const useGameStore = create<GameState>((set, get) => ({
       answers: [...answers, { question, selectedIndex, correct }],
       currentRound: nextRound,
       isFinished: finished,
+      ...difficultyPatch,
     });
   },
 
   submitMapPin: (correct) => {
-    const { questions, currentRound, streak, score, bestStreak, correctCount, answers, totalRounds, scoreMultiplier } =
-      get();
+    const state = get();
+    const { mode, questions, currentRound, totalRounds, isEndless } = state;
     const question = questions[currentRound];
-    if (!question) return;
+    if (!question || !mode) return;
 
+    if (isLeveledMode(mode) && isEndless) {
+      set(finishLeveledEndless(mode, correct, state, question));
+      return;
+    }
+
+    const { streak, score, bestStreak, correctCount, answers, scoreMultiplier } = state;
     const newStreak = correct ? streak + 1 : 0;
     const points = correct ? calculatePoints(streak, scoreMultiplier) : 0;
     const nextRound = currentRound + 1;
@@ -258,8 +466,9 @@ export const useGameStore = create<GameState>((set, get) => ({
       level: null,
       passAccuracy: null,
       scoreMultiplier: 1,
+      timeLimitSec: FLAG_TIME_LIMIT_SEC,
       isEndless: false,
-      flagPlayMode: null,
+      playMode: null,
       failCount: 0,
       score: 0,
       streak: 0,
@@ -270,3 +479,5 @@ export const useGameStore = create<GameState>((set, get) => ({
       lastStartOptions: null,
     }),
 }));
+
+export { isLeveledMode, LEVELED_MODES };

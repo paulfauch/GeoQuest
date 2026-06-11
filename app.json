@@ -7,6 +7,11 @@
     "icon": "./assets/icon.png",
     "scheme": "geoquest",
     "userInterfaceStyle": "dark",
+    "backgroundColor": "#0F766E",
+    "androidNavigationBar": {
+      "backgroundColor": "#0F766E",
+      "barStyle": "light-content"
+    },
     "newArchEnabled": true,
     "splash": {
       "image": "./assets/splash-icon.png",
@@ -15,14 +20,15 @@
     },
     "ios": {
       "supportsTablet": true,
-      "bundleIdentifier": "com.geoquest.app"
+      "bundleIdentifier": "com.paulfauch.geoquest"
     },
     "android": {
       "adaptiveIcon": {
         "foregroundImage": "./assets/adaptive-icon.png",
         "backgroundColor": "#0B1426"
       },
-      "package": "com.geoquest.app"
+      "package": "com.paulfauch.geoquest",
+      "versionCode": 1
     },
     "web": {
       "bundler": "metro",
@@ -30,10 +36,28 @@
       "favicon": "./assets/favicon.png"
     },
     "plugins": [
-      "expo-router"
+      "expo-router",
+      [
+        "expo-navigation-bar",
+        {
+          "backgroundColor": "#0F766E",
+          "barStyle": "light"
+        }
+      ],
+      "expo-web-browser"
     ],
     "experiments": {
       "typedRoutes": true
+    },
+    "extra": {
+      "router": {},
+      "expo-navigation-bar": {
+        "backgroundColor": "#0F766E",
+        "barStyle": "light"
+      },
+      "eas": {
+        "projectId": "7535a7b5-0a1e-4934-9969-6a5ba6b065c4"
+      }
     }
   }
 }

@@ -1,18 +1,22 @@
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { getEndlessFlagConfig, getFlagLevelConfig } from '@/engine/flagLevelConfig';
 import { colors, radius, spacing } from '@/constants/theme';
-import type { FlagPlayMode } from '@/types/flagMode';
+import type { QuizPlayMode } from '@/types/flagMode';
 import { ENDLESS_MAX_FAILS } from '@/types/flagMode';
 import type { RegionFilter } from '@/types/country';
-import { getFlagLevelConfig } from '@/engine/flagLevelConfig';
+import { useTranslation, useRegionName, useTierLabel } from '@/i18n';
 
 interface FlagModePickerProps {
   region: RegionFilter;
   maxUnlockedLevel: number;
   selectedLevel: number;
-  playMode: FlagPlayMode;
+  playMode: QuizPlayMode;
   endlessBest: number;
+  accentColor?: string;
+  accentDark?: string;
+  showTimerHint?: boolean;
   onSelectLevel: (level: number) => void;
-  onSelectPlayMode: (mode: FlagPlayMode) => void;
+  onSelectPlayMode: (mode: QuizPlayMode) => void;
 }
 
 export function FlagModePicker({
@@ -21,37 +25,53 @@ export function FlagModePicker({
   selectedLevel,
   playMode,
   endlessBest,
+  accentColor = colors.primary,
+  accentDark = colors.primaryDark,
+  showTimerHint = true,
   onSelectLevel,
   onSelectPlayMode,
 }: FlagModePickerProps) {
+  const { t } = useTranslation();
+  const regionName = useRegionName();
+  const tierLabel = useTierLabel();
   const levels = Array.from({ length: maxUnlockedLevel }, (_, i) => i + 1);
   const config = getFlagLevelConfig(selectedLevel);
+  const endlessConfig = getEndlessFlagConfig(0);
   const isEndless = playMode === 'endless';
+  const localizedRegion = regionName(region);
 
   return (
     <View style={styles.container}>
       <View style={styles.modeRow}>
         <Pressable
           onPress={() => onSelectPlayMode('level')}
-          style={[styles.modeChip, playMode === 'level' && styles.modeChipActive]}
+          style={[
+            styles.modeChip,
+            playMode === 'level' && { backgroundColor: accentColor, borderColor: accentDark },
+          ]}
         >
           <Text style={[styles.modeText, playMode === 'level' && styles.modeTextActive]}>
-            🎯 Level Mode
+            {t('flagMode.levelMode')}
           </Text>
         </Pressable>
         <Pressable
           onPress={() => onSelectPlayMode('endless')}
-          style={[styles.modeChip, playMode === 'endless' && styles.modeChipActive]}
+          style={[
+            styles.modeChip,
+            playMode === 'endless' && { backgroundColor: accentColor, borderColor: accentDark },
+          ]}
         >
           <Text style={[styles.modeText, playMode === 'endless' && styles.modeTextActive]}>
-            ♾️ Endless
+            {t('flagMode.endless')}
           </Text>
         </Pressable>
       </View>
 
       {!isEndless && (
         <>
-          <Text style={styles.levelLabel}>{region} · choose your level</Text>
+          <Text style={styles.levelLabel}>
+            {t('flagMode.chooseLevel', { region: localizedRegion })}
+          </Text>
           <ScrollView
             horizontal
             showsHorizontalScrollIndicator={false}
@@ -64,11 +84,14 @@ export function FlagModePicker({
                 <Pressable
                   key={lv}
                   onPress={() => onSelectLevel(lv)}
-                  style={[styles.levelChip, active && styles.levelChipActive]}
+                  style={[
+                    styles.levelChip,
+                    active && { backgroundColor: colors.surfaceSoft, borderColor: accentColor },
+                  ]}
                 >
-                  <Text style={[styles.levelNumber, active && styles.levelNumberActive]}>{lv}</Text>
-                  <Text style={[styles.levelTier, active && styles.levelTierActive]}>
-                    {lvConfig.label}
+                  <Text style={[styles.levelNumber, active && { color: accentColor }]}>{lv}</Text>
+                  <Text style={[styles.levelTier, active && { color: accentDark }]}>
+                    {tierLabel(lvConfig.label)}
                   </Text>
                 </Pressable>
               );
@@ -80,11 +103,33 @@ export function FlagModePicker({
       <View style={styles.summary}>
         <Text style={styles.summaryText}>
           {isEndless
-            ? `♾️ ${region} endless · ${ENDLESS_MAX_FAILS} misses ends the run · 10s per question · wrong = 0 pts`
-            : `🎯 ${config.totalRounds} questions · ${config.passAccuracy}% to pass · ${config.label}`}
+            ? showTimerHint
+              ? t('flagMode.summaryEndless', {
+                  region: localizedRegion,
+                  maxFails: ENDLESS_MAX_FAILS,
+                  time: endlessConfig.timeLimitSec,
+                })
+              : t('flagMode.summaryEndlessNoTimer', {
+                  region: localizedRegion,
+                  maxFails: ENDLESS_MAX_FAILS,
+                })
+            : showTimerHint
+              ? t('flagMode.summaryLevelTimed', {
+                  rounds: config.totalRounds,
+                  options: config.optionCount,
+                  pass: config.passAccuracy,
+                  tier: tierLabel(config.label),
+                  time: config.timeLimitSec,
+                })
+              : t('flagMode.summaryLevel', {
+                  rounds: config.totalRounds,
+                  options: config.optionCount,
+                  pass: config.passAccuracy,
+                  tier: tierLabel(config.label),
+                })}
         </Text>
         {isEndless && endlessBest > 0 && (
-          <Text style={styles.highScore}>🏆 High score: {endlessBest} pts</Text>
+          <Text style={styles.highScore}>{t('flagMode.highScore', { score: endlessBest })}</Text>
         )}
       </View>
     </View>
@@ -93,12 +138,7 @@ export function FlagModePicker({
 
 const styles = StyleSheet.create({
   container: {
-    backgroundColor: colors.surface,
-    borderRadius: radius.lg,
-    padding: spacing.md,
     gap: spacing.md,
-    borderWidth: 2,
-    borderColor: colors.borderOnSurface,
   },
   modeRow: {
     flexDirection: 'row',
@@ -112,10 +152,6 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     borderWidth: 2,
     borderColor: colors.borderOnSurface,
-  },
-  modeChipActive: {
-    backgroundColor: colors.primary,
-    borderColor: colors.primaryDark,
   },
   modeText: {
     color: colors.textMutedOnSurface,
@@ -146,26 +182,16 @@ const styles = StyleSheet.create({
     borderColor: colors.borderOnSurface,
     gap: 2,
   },
-  levelChipActive: {
-    backgroundColor: '#EEF2FF',
-    borderColor: colors.primary,
-  },
   levelNumber: {
     color: colors.textOnSurface,
     fontSize: 20,
     fontWeight: '900',
-  },
-  levelNumberActive: {
-    color: colors.primary,
   },
   levelTier: {
     color: colors.textMutedOnSurface,
     fontSize: 9,
     fontWeight: '700',
     textTransform: 'uppercase',
-  },
-  levelTierActive: {
-    color: colors.primaryDark,
   },
   summary: {
     backgroundColor: colors.surfaceSoft,

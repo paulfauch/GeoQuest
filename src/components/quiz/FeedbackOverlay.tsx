@@ -1,5 +1,6 @@
 import { StyleSheet, Text, View } from 'react-native';
 import { colors, radius, shadows, spacing } from '@/constants/theme';
+import { useTranslation } from '@/i18n';
 
 interface FeedbackOverlayProps {
   visible: boolean;
@@ -8,6 +9,8 @@ interface FeedbackOverlayProps {
 }
 
 export function FeedbackOverlay({ visible, correct, message }: FeedbackOverlayProps) {
+  const { t } = useTranslation();
+
   if (!visible) return null;
 
   return (
@@ -15,8 +18,10 @@ export function FeedbackOverlay({ visible, correct, message }: FeedbackOverlayPr
       <View style={[styles.card, shadows.card, correct ? styles.correct : styles.wrong]}>
         <Text style={styles.emoji}>{correct ? '🎉' : '😅'}</Text>
         <View style={styles.textBlock}>
-          <Text style={styles.title}>{correct ? 'Nice one!' : 'Not quite!'}</Text>
-          <Text style={styles.text}>{message ?? (correct ? 'Correct!' : 'Wrong!')}</Text>
+          <Text style={styles.title}>{correct ? t('feedback.niceOne') : t('feedback.notQuite')}</Text>
+          <Text style={styles.text} numberOfLines={2}>
+            {message ?? (correct ? t('feedback.correct') : t('feedback.wrong'))}
+          </Text>
         </View>
       </View>
     </View>
@@ -27,8 +32,8 @@ const styles = StyleSheet.create({
   wrapper: {
     position: 'absolute',
     bottom: spacing.md,
-    left: spacing.lg,
-    right: spacing.lg,
+    left: spacing.md,
+    right: spacing.md,
     zIndex: 100,
   },
   card: {
@@ -62,8 +67,9 @@ const styles = StyleSheet.create({
     fontWeight: '800',
   },
   text: {
-    color: 'rgba(255,255,255,0.9)',
+    color: 'rgba(255,255,255,0.92)',
     fontSize: 14,
     fontWeight: '600',
+    lineHeight: 19,
   },
 });

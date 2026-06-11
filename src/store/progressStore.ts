@@ -1,104 +1,275 @@
 import { create } from 'zustand';
 import AsyncStorage from '@react-native-async-storage/async-storage';
+import { scheduleCloudSync } from '../services/cloudSync';
 import type { RegionFilter } from '../types/country';
 import {
+  createDefaultCapitalLevels,
   createDefaultEndlessBest,
   createDefaultFlagLevels,
+  createDefaultMapLevels,
+  createDefaultOutlineLevels,
   parseEndlessBest,
   parseFlagLevels,
+  type CapitalEndlessBestByRegion,
+  type CapitalLevelsByRegion,
   type EndlessBestByRegion,
   type FlagLevelsByRegion,
+  type MapEndlessBestByRegion,
+  type MapLevelsByRegion,
+  type OutlineEndlessBestByRegion,
+  type OutlineLevelsByRegion,
 } from '../types/regionProgress';
 
-const LEVELS_KEY = 'geoquest-flag-levels';
-const ENDLESS_BEST_KEY = 'geoquest-endless-best-by-region';
+const FLAG_LEVELS_KEY = 'geoquest-flag-levels';
+const FLAG_ENDLESS_BEST_KEY = 'geoquest-endless-best-by-region';
+const CAPITAL_LEVELS_KEY = 'geoquest-capital-levels';
+const CAPITAL_ENDLESS_BEST_KEY = 'geoquest-capital-endless-best-by-region';
+const OUTLINE_LEVELS_KEY = 'geoquest-outline-levels';
+const OUTLINE_ENDLESS_BEST_KEY = 'geoquest-outline-endless-best-by-region';
+const MAP_LEVELS_KEY = 'geoquest-map-levels';
+const MAP_ENDLESS_BEST_KEY = 'geoquest-map-endless-best-by-region';
 const LEGACY_LEVEL_KEY = 'geoquest-flag-level';
 const LEGACY_ENDLESS_KEY = 'geoquest-endless-best';
 
 interface ProgressState {
   flagLevels: FlagLevelsByRegion;
   endlessBestByRegion: EndlessBestByRegion;
+  capitalLevels: CapitalLevelsByRegion;
+  capitalEndlessBestByRegion: CapitalEndlessBestByRegion;
+  outlineLevels: OutlineLevelsByRegion;
+  outlineEndlessBestByRegion: OutlineEndlessBestByRegion;
+  mapLevels: MapLevelsByRegion;
+  mapEndlessBestByRegion: MapEndlessBestByRegion;
   hydrated: boolean;
   hydrate: () => Promise<void>;
   getFlagLevel: (region: RegionFilter) => number;
   getEndlessBest: (region: RegionFilter) => number;
+  getCapitalLevel: (region: RegionFilter) => number;
+  getCapitalEndlessBest: (region: RegionFilter) => number;
+  getOutlineLevel: (region: RegionFilter) => number;
+  getOutlineEndlessBest: (region: RegionFilter) => number;
+  getMapLevel: (region: RegionFilter) => number;
+  getMapEndlessBest: (region: RegionFilter) => number;
   completeFlagLevel: (
     region: RegionFilter,
     accuracy: number,
     passThreshold: number,
     playedLevel: number,
   ) => { passed: boolean; leveledUp: boolean };
+  completeCapitalLevel: (
+    region: RegionFilter,
+    accuracy: number,
+    passThreshold: number,
+    playedLevel: number,
+  ) => { passed: boolean; leveledUp: boolean };
+  completeOutlineLevel: (
+    region: RegionFilter,
+    accuracy: number,
+    passThreshold: number,
+    playedLevel: number,
+  ) => { passed: boolean; leveledUp: boolean };
+  completeMapLevel: (
+    region: RegionFilter,
+    accuracy: number,
+    passThreshold: number,
+    playedLevel: number,
+  ) => { passed: boolean; leveledUp: boolean };
   updateEndlessBest: (region: RegionFilter, score: number) => boolean;
+  updateCapitalEndlessBest: (region: RegionFilter, score: number) => boolean;
+  updateOutlineEndlessBest: (region: RegionFilter, score: number) => boolean;
+  updateMapEndlessBest: (region: RegionFilter, score: number) => boolean;
 }
 
-async function persistFlagLevels(levels: FlagLevelsByRegion): Promise<void> {
-  await AsyncStorage.setItem(LEVELS_KEY, JSON.stringify(levels));
+function completeLevel(
+  levels: FlagLevelsByRegion,
+  region: RegionFilter,
+  accuracy: number,
+  passThreshold: number,
+  playedLevel: number,
+): { passed: boolean; leveledUp: boolean; nextLevels: FlagLevelsByRegion | null } {
+  const passed = accuracy >= passThreshold;
+  const maxUnlocked = levels[region];
+
+  if (!passed || playedLevel < maxUnlocked) {
+    return { passed, leveledUp: false, nextLevels: null };
+  }
+
+  const nextLevels = { ...levels, [region]: maxUnlocked + 1 };
+  return { passed: true, leveledUp: true, nextLevels };
 }
 
-async function persistEndlessBest(best: EndlessBestByRegion): Promise<void> {
-  await AsyncStorage.setItem(ENDLESS_BEST_KEY, JSON.stringify(best));
+function updateBest(
+  bestByRegion: EndlessBestByRegion,
+  region: RegionFilter,
+  score: number,
+): { updated: boolean; next: EndlessBestByRegion } {
+  const current = bestByRegion[region];
+  if (score <= current) return { updated: false, next: bestByRegion };
+  return { updated: true, next: { ...bestByRegion, [region]: score } };
 }
 
 export const useProgressStore = create<ProgressState>((set, get) => ({
   flagLevels: createDefaultFlagLevels(),
   endlessBestByRegion: createDefaultEndlessBest(),
+  capitalLevels: createDefaultCapitalLevels(),
+  capitalEndlessBestByRegion: createDefaultEndlessBest(),
+  outlineLevels: createDefaultOutlineLevels(),
+  outlineEndlessBestByRegion: createDefaultEndlessBest(),
+  mapLevels: createDefaultMapLevels(),
+  mapEndlessBestByRegion: createDefaultEndlessBest(),
   hydrated: false,
 
   hydrate: async () => {
     try {
-      let [storedLevels, storedBest, legacyLevel, legacyBest] = await Promise.all([
-        AsyncStorage.getItem(LEVELS_KEY),
-        AsyncStorage.getItem(ENDLESS_BEST_KEY),
+      const [
+        storedFlagLevels,
+        storedFlagBest,
+        storedCapitalLevels,
+        storedCapitalBest,
+        storedOutlineLevels,
+        storedOutlineBest,
+        storedMapLevels,
+        storedMapBest,
+        legacyLevel,
+        legacyBest,
+      ] = await Promise.all([
+        AsyncStorage.getItem(FLAG_LEVELS_KEY),
+        AsyncStorage.getItem(FLAG_ENDLESS_BEST_KEY),
+        AsyncStorage.getItem(CAPITAL_LEVELS_KEY),
+        AsyncStorage.getItem(CAPITAL_ENDLESS_BEST_KEY),
+        AsyncStorage.getItem(OUTLINE_LEVELS_KEY),
+        AsyncStorage.getItem(OUTLINE_ENDLESS_BEST_KEY),
+        AsyncStorage.getItem(MAP_LEVELS_KEY),
+        AsyncStorage.getItem(MAP_ENDLESS_BEST_KEY),
         AsyncStorage.getItem(LEGACY_LEVEL_KEY),
         AsyncStorage.getItem(LEGACY_ENDLESS_KEY),
       ]);
 
-      let flagLevels = parseFlagLevels(storedLevels) ?? createDefaultFlagLevels();
-      let endlessBestByRegion = parseEndlessBest(storedBest) ?? createDefaultEndlessBest();
+      let flagLevels = parseFlagLevels(storedFlagLevels) ?? createDefaultFlagLevels();
+      let endlessBestByRegion = parseEndlessBest(storedFlagBest) ?? createDefaultEndlessBest();
+      let capitalLevels = parseFlagLevels(storedCapitalLevels) ?? createDefaultCapitalLevels();
+      let capitalEndlessBestByRegion =
+        parseEndlessBest(storedCapitalBest) ?? createDefaultEndlessBest();
+      let outlineLevels = parseFlagLevels(storedOutlineLevels) ?? createDefaultOutlineLevels();
+      let outlineEndlessBestByRegion =
+        parseEndlessBest(storedOutlineBest) ?? createDefaultEndlessBest();
+      let mapLevels = parseFlagLevels(storedMapLevels) ?? createDefaultMapLevels();
+      let mapEndlessBestByRegion = parseEndlessBest(storedMapBest) ?? createDefaultEndlessBest();
 
-      if (!storedLevels && legacyLevel) {
+      if (!storedFlagLevels && legacyLevel) {
         const lv = Math.max(1, parseInt(legacyLevel, 10) || 1);
         flagLevels = createDefaultFlagLevels();
         flagLevels.World = lv;
       }
 
-      if (!storedBest && legacyBest) {
+      if (!storedFlagBest && legacyBest) {
         const best = Math.max(0, parseInt(legacyBest, 10) || 0);
         endlessBestByRegion = createDefaultEndlessBest();
         endlessBestByRegion.World = best;
       }
 
-      set({ flagLevels, endlessBestByRegion, hydrated: true });
+      set({
+        flagLevels,
+        endlessBestByRegion,
+        capitalLevels,
+        capitalEndlessBestByRegion,
+        outlineLevels,
+        outlineEndlessBestByRegion,
+        mapLevels,
+        mapEndlessBestByRegion,
+        hydrated: true,
+      });
     } catch {
       set({ hydrated: true });
     }
   },
 
   getFlagLevel: (region) => get().flagLevels[region],
-
   getEndlessBest: (region) => get().endlessBestByRegion[region],
+  getCapitalLevel: (region) => get().capitalLevels[region],
+  getCapitalEndlessBest: (region) => get().capitalEndlessBestByRegion[region],
+  getOutlineLevel: (region) => get().outlineLevels[region],
+  getOutlineEndlessBest: (region) => get().outlineEndlessBestByRegion[region],
+  getMapLevel: (region) => get().mapLevels[region],
+  getMapEndlessBest: (region) => get().mapEndlessBestByRegion[region],
 
   completeFlagLevel: (region, accuracy, passThreshold, playedLevel) => {
-    const passed = accuracy >= passThreshold;
-    const maxUnlocked = get().flagLevels[region];
-
-    if (!passed || playedLevel < maxUnlocked) {
-      return { passed, leveledUp: false };
+    const result = completeLevel(get().flagLevels, region, accuracy, passThreshold, playedLevel);
+    if (result.nextLevels) {
+      set({ flagLevels: result.nextLevels });
+      AsyncStorage.setItem(FLAG_LEVELS_KEY, JSON.stringify(result.nextLevels));
+      scheduleCloudSync();
     }
+    return { passed: result.passed, leveledUp: result.leveledUp };
+  },
 
-    const nextLevel = maxUnlocked + 1;
-    const flagLevels = { ...get().flagLevels, [region]: nextLevel };
-    set({ flagLevels });
-    persistFlagLevels(flagLevels);
-    return { passed: true, leveledUp: true };
+  completeCapitalLevel: (region, accuracy, passThreshold, playedLevel) => {
+    const result = completeLevel(get().capitalLevels, region, accuracy, passThreshold, playedLevel);
+    if (result.nextLevels) {
+      set({ capitalLevels: result.nextLevels });
+      AsyncStorage.setItem(CAPITAL_LEVELS_KEY, JSON.stringify(result.nextLevels));
+      scheduleCloudSync();
+    }
+    return { passed: result.passed, leveledUp: result.leveledUp };
+  },
+
+  completeOutlineLevel: (region, accuracy, passThreshold, playedLevel) => {
+    const result = completeLevel(get().outlineLevels, region, accuracy, passThreshold, playedLevel);
+    if (result.nextLevels) {
+      set({ outlineLevels: result.nextLevels });
+      AsyncStorage.setItem(OUTLINE_LEVELS_KEY, JSON.stringify(result.nextLevels));
+      scheduleCloudSync();
+    }
+    return { passed: result.passed, leveledUp: result.leveledUp };
+  },
+
+  completeMapLevel: (region, accuracy, passThreshold, playedLevel) => {
+    const result = completeLevel(get().mapLevels, region, accuracy, passThreshold, playedLevel);
+    if (result.nextLevels) {
+      set({ mapLevels: result.nextLevels });
+      AsyncStorage.setItem(MAP_LEVELS_KEY, JSON.stringify(result.nextLevels));
+      scheduleCloudSync();
+    }
+    return { passed: result.passed, leveledUp: result.leveledUp };
   },
 
   updateEndlessBest: (region, score) => {
-    const current = get().endlessBestByRegion[region];
-    if (score <= current) return false;
-    const endlessBestByRegion = { ...get().endlessBestByRegion, [region]: score };
-    set({ endlessBestByRegion });
-    persistEndlessBest(endlessBestByRegion);
-    return true;
+    const { updated, next } = updateBest(get().endlessBestByRegion, region, score);
+    if (updated) {
+      set({ endlessBestByRegion: next });
+      AsyncStorage.setItem(FLAG_ENDLESS_BEST_KEY, JSON.stringify(next));
+      scheduleCloudSync();
+    }
+    return updated;
+  },
+
+  updateCapitalEndlessBest: (region, score) => {
+    const { updated, next } = updateBest(get().capitalEndlessBestByRegion, region, score);
+    if (updated) {
+      set({ capitalEndlessBestByRegion: next });
+      AsyncStorage.setItem(CAPITAL_ENDLESS_BEST_KEY, JSON.stringify(next));
+      scheduleCloudSync();
+    }
+    return updated;
+  },
+
+  updateOutlineEndlessBest: (region, score) => {
+    const { updated, next } = updateBest(get().outlineEndlessBestByRegion, region, score);
+    if (updated) {
+      set({ outlineEndlessBestByRegion: next });
+      AsyncStorage.setItem(OUTLINE_ENDLESS_BEST_KEY, JSON.stringify(next));
+      scheduleCloudSync();
+    }
+    return updated;
+  },
+
+  updateMapEndlessBest: (region, score) => {
+    const { updated, next } = updateBest(get().mapEndlessBestByRegion, region, score);
+    if (updated) {
+      set({ mapEndlessBestByRegion: next });
+      AsyncStorage.setItem(MAP_ENDLESS_BEST_KEY, JSON.stringify(next));
+      scheduleCloudSync();
+    }
+    return updated;
   },
 }));
