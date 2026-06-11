@@ -6,6 +6,7 @@ import { useProgressStore } from '@/store/progressStore';
 import { useProfileStatsStore } from '@/store/profileStatsStore';
 import { useSettingsStore } from '@/store/settingsStore';
 import { getSupabase, isSupabaseConfigured } from '@/lib/supabase';
+import { captureException } from '@/lib/sentry';
 
 const FLAG_LEVELS_KEY = 'geoquest-flag-levels';
 const FLAG_ENDLESS_BEST_KEY = 'geoquest-endless-best-by-region';
@@ -200,8 +201,8 @@ export function scheduleCloudSync(): void {
     if (!userId) return;
     try {
       await uploadSnapshot(userId, buildLocalSnapshot());
-    } catch {
-      // Background sync — errors surfaced on manual sync
+    } catch (error) {
+      captureException(error, { context: 'backgroundCloudSync' });
     }
   }, 2500);
 }

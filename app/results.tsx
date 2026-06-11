@@ -1,8 +1,8 @@
-import { useState } from 'react';
+import { useLayoutEffect, useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import { useRouter } from 'expo-router';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { useGameStore } from '@/store/gameStore';
+import { useGameStore, type StartGameOptions } from '@/store/gameStore';
 import { useProgressStore } from '@/store/progressStore';
 import { useProfileStatsStore } from '@/store/profileStatsStore';
 import { calculateAccuracy } from '@/engine/scoring';
@@ -10,8 +10,8 @@ import { getFlagLevelConfig } from '@/engine/flagLevelConfig';
 import { LEVELED_MODES } from '@/store/gameStore';
 import { ScreenBackground } from '@/components/ui/ScreenBackground';
 import { GameButton } from '@/components/ui/GameButton';
-import { colors, radius, shadows, spacing } from '@/constants/theme';
-import { ENDLESS_MAX_FAILS } from '@/types/flagMode';
+import { colors, radius, shadows, spacing, stroke } from '@/constants/theme';
+import { ENDLESS_MAX_FAILS, MAX_FLAG_LEVEL } from '@/types/flagMode';
 import { useTranslation, useRegionName, useTierLabel } from '@/i18n';
 import type { GameMode, RegionFilter } from '@/types/country';
 
@@ -43,6 +43,189 @@ function getRegionEndlessBest(mode: LeveledMode, region: RegionFilter): number {
     case 'map':
       return progress.getMapEndlessBest(region);
   }
+}
+
+function getNextPlayLevel(
+  levelPassed: boolean,
+  leveledUp: boolean,
+  playedLevel: number,
+  unlockedLevel: number,
+): number | null {
+  if (!levelPassed) return null;
+  if (leveledUp) {
+    return unlockedLevel <= MAX_FLAG_LEVEL ? unlockedLevel : null;
+  }
+  const candidate = playedLevel + 1;
+  if (candidate <= MAX_FLAG_LEVEL && candidate <= unlockedLevel) return candidate;
+  return null;
+}
+
+function buildLevelStartOptions(
+  mode: LeveledMode,
+  playLevel: number,
+  lastStartOptions: StartGameOptions | null,
+): StartGameOptions {
+  switch (mode) {
+    case 'flag':
+      return {
+        flagLevel: playLevel,
+        flagPlayMode: lastStartOptions?.flagPlayMode ?? 'level',
+      };
+    case 'capital':
+      return {
+        capitalLevel: playLevel,
+        capitalPlayMode: lastStartOptions?.capitalPlayMode ?? 'level',
+      };
+    case 'outline':
+      return {
+        outlineLevel: playLevel,
+        outlinePlayMode: lastStartOptions?.outlinePlayMode ?? 'level',
+      };
+    case 'map':
+      return {
+        mapLevel: playLevel,
+        mapPlayMode: lastStartOptions?.mapPlayMode ?? 'level',
+      };
+  }
+}
+
+type SessionResult =
+  | { passed: boolean; leveledUp: boolean; isNewBest?: boolean }
+  | null;
+
+const committedResultsCache = new Map<string, SessionResult>();
+
+function commitSessionResult(
+  key: string,
+  recordSession: (session: {
+    correctCount: number;
+    totalAnswered: number;
+    bestStreak: number;
+  }) => void,
+  params: {
+    mode: GameMode | null;
+    region: RegionFilter;
+    level: number | null;
+    passAccuracy: number | null;
+    isLevelMode: boolean;
+    isEndless: boolean;
+    accuracy: number;
+    score: number;
+    correctCount: number;
+    totalAnswered: number;
+    bestStreak: number;
+    completeFlagLevel: (
+      region: RegionFilter,
+      accuracy: number,
+      passThreshold: number,
+      playedLevel: number,
+    ) => { passed: boolean; leveledUp: boolean };
+    completeCapitalLevel: (
+      region: RegionFilter,
+      accuracy: number,
+      passThreshold: number,
+      playedLevel: number,
+    ) => { passed: boolean; leveledUp: boolean };
+    completeOutlineLevel: (
+      region: RegionFilter,
+      accuracy: number,
+      passThreshold: number,
+      playedLevel: number,
+    ) => { passed: boolean; leveledUp: boolean };
+    completeMapLevel: (
+      region: RegionFilter,
+      accuracy: number,
+      passThreshold: number,
+      playedLevel: number,
+    ) => { passed: boolean; leveledUp: boolean };
+    updateEndlessBest: (region: RegionFilter, score: number) => boolean;
+    updateCapitalEndlessBest: (region: RegionFilter, score: number) => boolean;
+    updateOutlineEndlessBest: (region: RegionFilter, score: number) => boolean;
+    updateMapEndlessBest: (region: RegionFilter, score: number) => boolean;
+  },
+): SessionResult {
+  const cached = committedResultsCache.get(key);
+  if (cached !== undefined) return cached;
+
+  recordSession({
+    correctCount: params.correctCount,
+    totalAnswered: params.totalAnswered,
+    bestStreak: params.bestStreak,
+  });
+
+  let result: SessionResult = null;
+
+  if (params.mode === 'flag' && params.isLevelMode && params.level != null && params.passAccuracy != null) {
+    result = params.completeFlagLevel(
+      params.region,
+      params.accuracy,
+      params.passAccuracy,
+      params.level,
+    );
+  } else if (
+    params.mode === 'capital' &&
+    params.isLevelMode &&
+    params.level != null &&
+    params.passAccuracy != null
+  ) {
+    result = params.completeCapitalLevel(
+      params.region,
+      params.accuracy,
+      params.passAccuracy,
+      params.level,
+    );
+  } else if (
+    params.mode === 'outline' &&
+    params.isLevelMode &&
+    params.level != null &&
+    params.passAccuracy != null
+  ) {
+    result = params.completeOutlineLevel(
+      params.region,
+      params.accuracy,
+      params.passAccuracy,
+      params.level,
+    );
+  } else if (
+    params.mode === 'map' &&
+    params.isLevelMode &&
+    params.level != null &&
+    params.passAccuracy != null
+  ) {
+    result = params.completeMapLevel(
+      params.region,
+      params.accuracy,
+      params.passAccuracy,
+      params.level,
+    );
+  } else if (params.mode === 'flag' && params.isEndless) {
+    result = {
+      passed: false,
+      leveledUp: false,
+      isNewBest: params.updateEndlessBest(params.region, params.score),
+    };
+  } else if (params.mode === 'capital' && params.isEndless) {
+    result = {
+      passed: false,
+      leveledUp: false,
+      isNewBest: params.updateCapitalEndlessBest(params.region, params.score),
+    };
+  } else if (params.mode === 'outline' && params.isEndless) {
+    result = {
+      passed: false,
+      leveledUp: false,
+      isNewBest: params.updateOutlineEndlessBest(params.region, params.score),
+    };
+  } else if (params.mode === 'map' && params.isEndless) {
+    result = {
+      passed: false,
+      leveledUp: false,
+      isNewBest: params.updateMapEndlessBest(params.region, params.score),
+    };
+  }
+
+  committedResultsCache.set(key, result);
+  return result;
 }
 
 export default function ResultsScreen() {
@@ -85,70 +268,90 @@ export default function ResultsScreen() {
     ? calculateAccuracy(correctCount, totalAnswered)
     : calculateAccuracy(correctCount, totalRounds);
 
-  const [sessionResult] = useState(() => {
-    recordSession({
+  const sessionKey = `${mode}|${region}|${level}|${score}|${correctCount}|${totalRounds}|${isEndless}`;
+  const [sessionResult, setSessionResult] = useState<SessionResult | undefined>(() =>
+    committedResultsCache.has(sessionKey) ? committedResultsCache.get(sessionKey) : undefined,
+  );
+
+  useLayoutEffect(() => {
+    const result = commitSessionResult(sessionKey, recordSession, {
+      mode,
+      region,
+      level,
+      passAccuracy,
+      isLevelMode,
+      isEndless,
+      accuracy,
+      score,
       correctCount,
       totalAnswered: isEndless ? totalAnswered : totalRounds,
       bestStreak,
+      completeFlagLevel,
+      completeCapitalLevel,
+      completeOutlineLevel,
+      completeMapLevel,
+      updateEndlessBest,
+      updateCapitalEndlessBest,
+      updateOutlineEndlessBest,
+      updateMapEndlessBest,
     });
+    setSessionResult(result);
+  }, [sessionKey]);
 
-    if (mode === 'flag' && isLevelMode) {
-      return completeFlagLevel(region, accuracy, passAccuracy!, level!);
-    }
-    if (mode === 'capital' && isLevelMode) {
-      return completeCapitalLevel(region, accuracy, passAccuracy!, level!);
-    }
-    if (mode === 'outline' && isLevelMode) {
-      return completeOutlineLevel(region, accuracy, passAccuracy!, level!);
-    }
-    if (mode === 'map' && isLevelMode) {
-      return completeMapLevel(region, accuracy, passAccuracy!, level!);
-    }
-    if (mode === 'flag' && isEndless) {
-      return { passed: false, leveledUp: false, isNewBest: updateEndlessBest(region, score) };
-    }
-    if (mode === 'capital' && isEndless) {
-      return { passed: false, leveledUp: false, isNewBest: updateCapitalEndlessBest(region, score) };
-    }
-    if (mode === 'outline' && isEndless) {
-      return { passed: false, leveledUp: false, isNewBest: updateOutlineEndlessBest(region, score) };
-    }
-    if (mode === 'map' && isEndless) {
-      return { passed: false, leveledUp: false, isNewBest: updateMapEndlessBest(region, score) };
-    }
-    return null;
-  });
+  if (sessionResult === undefined) {
+    return (
+      <ScreenBackground>
+        <SafeAreaView style={styles.safe} />
+      </ScreenBackground>
+    );
+  }
 
   const leveledUp = sessionResult?.leveledUp ?? false;
-  const isNewEndlessBest = (sessionResult as { isNewBest?: boolean } | null)?.isNewBest ?? false;
-  const nextConfig = isLevelMode ? getFlagLevelConfig(regionLevel) : null;
+  const levelPassed = isLevelMode && (sessionResult?.passed ?? false);
+  const isNewEndlessBest = sessionResult?.isNewBest ?? false;
+  const nextPlayLevel =
+    isLevelMode && level != null
+      ? getNextPlayLevel(levelPassed, leveledUp, level, regionLevel)
+      : null;
+  const nextConfig = nextPlayLevel != null ? getFlagLevelConfig(nextPlayLevel) : null;
 
-  const handlePlayAgain = () => {
+  const startLevel = (playLevel: number) => {
+    if (!leveledMode) return;
+    startGame(leveledMode, buildLevelStartOptions(leveledMode, playLevel, lastStartOptions));
+    router.replace(`/game/${leveledMode}`);
+  };
+
+  const handlePlayNextLevel = () => {
+    if (nextPlayLevel == null) return;
+    startLevel(nextPlayLevel);
+  };
+
+  const handleRetrySameLevel = () => {
+    if (!leveledMode || level == null) return;
+    startLevel(level);
+  };
+
+  const handlePlayEndlessAgain = () => {
     if (!mode) return;
-
     switch (mode) {
       case 'flag':
         startGame('flag', {
-          flagLevel: lastStartOptions?.flagLevel ?? level ?? regionLevel,
-          flagPlayMode: lastStartOptions?.flagPlayMode ?? (isEndless ? 'endless' : 'level'),
+          flagPlayMode: lastStartOptions?.flagPlayMode ?? 'endless',
         });
         break;
       case 'capital':
         startGame('capital', {
-          capitalLevel: lastStartOptions?.capitalLevel ?? level ?? regionLevel,
-          capitalPlayMode: lastStartOptions?.capitalPlayMode ?? (isEndless ? 'endless' : 'level'),
+          capitalPlayMode: lastStartOptions?.capitalPlayMode ?? 'endless',
         });
         break;
       case 'outline':
         startGame('outline', {
-          outlineLevel: lastStartOptions?.outlineLevel ?? level ?? regionLevel,
-          outlinePlayMode: lastStartOptions?.outlinePlayMode ?? (isEndless ? 'endless' : 'level'),
+          outlinePlayMode: lastStartOptions?.outlinePlayMode ?? 'endless',
         });
         break;
       case 'map':
         startGame('map', {
-          mapLevel: lastStartOptions?.mapLevel ?? level ?? regionLevel,
-          mapPlayMode: lastStartOptions?.mapPlayMode ?? (isEndless ? 'endless' : 'level'),
+          mapPlayMode: lastStartOptions?.mapPlayMode ?? 'endless',
         });
         break;
     }
@@ -252,10 +455,10 @@ export default function ResultsScreen() {
             <StatBox icon="🔥" label={t('common.bestStreak')} value={`${bestStreak}`} />
           </View>
 
-          {nextConfig && leveledUp && (
+          {nextConfig && nextPlayLevel != null && (
             <View style={styles.nextLevel}>
               <Text style={styles.nextLevelTitle}>
-                {t('results.upNext', { region: localizedRegion, level: regionLevel })}
+                {t('results.upNext', { region: localizedRegion, level: nextPlayLevel })}
               </Text>
               <Text style={styles.nextLevelDetail}>
                 {t('results.upNextDetail', {
@@ -269,20 +472,33 @@ export default function ResultsScreen() {
           )}
 
           <View style={styles.actions}>
-            <GameButton
-              label={
-                leveledUp
-                  ? t('results.playLevel', { region: localizedRegion, level: regionLevel })
-                  : isEndless
-                    ? t('results.playEndlessAgain', { region: localizedRegion })
-                    : t('results.playAgain')
-              }
-              variant="success"
-              onPress={handlePlayAgain}
-            />
+            {nextPlayLevel != null && (
+              <GameButton
+                label={t('results.playLevel', {
+                  region: localizedRegion,
+                  level: nextPlayLevel,
+                })}
+                variant="success"
+                onPress={handlePlayNextLevel}
+              />
+            )}
+            {isLevelMode && !levelPassed && (
+              <GameButton
+                label={t('results.playAgain')}
+                variant="success"
+                onPress={handleRetrySameLevel}
+              />
+            )}
+            {isEndless && (
+              <GameButton
+                label={t('results.playEndlessAgain', { region: localizedRegion })}
+                variant="success"
+                onPress={handlePlayEndlessAgain}
+              />
+            )}
             <GameButton
               label={t('results.backToMenu')}
-              variant="secondary"
+              variant={nextPlayLevel != null || isEndless || !levelPassed ? 'secondary' : 'success'}
               onPress={handleChangeMode}
             />
           </View>
@@ -325,9 +541,10 @@ const styles = StyleSheet.create({
     borderRadius: radius.xl,
     padding: spacing.lg,
     alignItems: 'center',
-    borderWidth: 2,
-    borderColor: colors.borderOnSurface,
+    borderWidth: stroke.medium,
+    borderColor: colors.strokeDark,
     gap: spacing.sm,
+    ...shadows.card,
   },
   emoji: { fontSize: 64 },
   title: {
@@ -356,12 +573,12 @@ const styles = StyleSheet.create({
     borderRadius: radius.lg,
     padding: spacing.md,
     alignItems: 'center',
-    borderWidth: 2,
-    borderColor: colors.borderOnSurface,
+    borderWidth: stroke.medium,
+    borderColor: colors.strokeDark,
     gap: 2,
   },
   statBoxHighlight: {
-    borderColor: colors.accent,
+    borderColor: colors.primary,
     backgroundColor: colors.surfaceSoft,
   },
   statIcon: { fontSize: 22 },
@@ -381,8 +598,8 @@ const styles = StyleSheet.create({
     backgroundColor: colors.surface,
     borderRadius: radius.lg,
     padding: spacing.md,
-    borderWidth: 2,
-    borderColor: colors.primary,
+    borderWidth: stroke.medium,
+    borderColor: colors.success,
     gap: spacing.xs,
   },
   nextLevelTitle: {

@@ -23,6 +23,32 @@ create policy "Users can update own snapshot"
   for update
   using (auth.uid() = user_id);
 
+create policy "Users can delete own snapshot"
+  on public.user_snapshots
+  for delete
+  using (auth.uid() = user_id);
+
+-- Self-service account deletion (GDPR / Play Store requirement).
+-- Run once in Supabase SQL Editor after enabling the table above.
+create or replace function public.delete_own_account()
+returns void
+language plpgsql
+security definer
+set search_path = public
+as $$
+begin
+  if auth.uid() is null then
+    raise exception 'Not authenticated';
+  end if;
+
+  delete from public.user_snapshots where user_id = auth.uid();
+  delete from auth.users where id = auth.uid();
+end;
+$$;
+
+revoke all on function public.delete_own_account() from public;
+grant execute on function public.delete_own_account() to authenticated;
+
 -- Enable Email OTP in Supabase Dashboard:
 -- Authentication → Providers → Email → enable Email OTP
 --

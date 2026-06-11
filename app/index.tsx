@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Image } from 'expo-image';
 import { useRouter } from 'expo-router';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { getModeMeta } from '@/constants/modes';
@@ -9,7 +10,9 @@ import { FlagModePicker } from '@/components/ui/FlagModePicker';
 import { QuizModeTabs } from '@/components/ui/QuizModeTabs';
 import { GlobalProgressCard } from '@/components/ui/GlobalProgressCard';
 import { PlayButton } from '@/components/ui/PlayButton';
-import { SectionCard } from '@/components/ui/SectionCard';
+import { NetworkBanner } from '@/components/ui/NetworkBanner';
+import { HomePanel, HomeStepHeader } from '@/components/ui/HomePanel';
+import { useNetworkStatus } from '@/hooks/useNetworkStatus';
 import { useGameStore } from '@/store/gameStore';
 import { useProgressStore } from '@/store/progressStore';
 import type { QuizPlayMode } from '@/types/flagMode';
@@ -58,6 +61,17 @@ export default function HomeScreen() {
   const [modeState, setModeState] = useState<ModePlayState>(() =>
     defaultModePlayState(1, 1, 1, 1),
   );
+  const { isOnline, isChecked } = useNetworkStatus();
+
+  const offlineDisabledModes = useMemo(() => {
+    if (!isChecked || isOnline) return [] as GameMode[];
+    return (['flag', 'capital', 'outline', 'map'] as GameMode[]).filter(
+      (mode) => getModeMeta(mode).requiresNetwork,
+    );
+  }, [isChecked, isOnline]);
+
+  const currentModeBlocked =
+    isChecked && !isOnline && getModeMeta(selectedMode).requiresNetwork;
 
   const regionFlagLevel = flagLevels[region];
   const regionCapitalLevel = capitalLevels[region];
@@ -75,6 +89,15 @@ export default function HomeScreen() {
   );
 
   useEffect(() => {
+    if (currentModeBlocked) {
+      const fallback = (['capital', 'map', 'flag', 'outline'] as GameMode[]).find(
+        (mode) => !offlineDisabledModes.includes(mode),
+      );
+      if (fallback) setSelectedMode(fallback);
+    }
+  }, [currentModeBlocked, offlineDisabledModes]);
+
+  useEffect(() => {
     hydrate();
   }, [hydrate]);
 
@@ -87,9 +110,9 @@ export default function HomeScreen() {
     }));
   }, [region, regionFlagLevel, regionCapitalLevel, regionOutlineLevel, regionMapLevel]);
 
-  const meta = getModeMeta(selectedMode);
   const current = modeState[selectedMode];
   const maxUnlocked = unlockedByMode[selectedMode];
+  const meta = getModeMeta(selectedMode);
 
   const endlessBest = (() => {
     switch (selectedMode) {
@@ -142,28 +165,38 @@ export default function HomeScreen() {
     router.push(`/game/${selectedMode}`);
   };
 
+  const localizedRegion = regionName(region);
   const playLabel =
     current.playMode === 'endless'
-      ? t('home.playEndless', { region: regionName(region) })
-      : t('home.playLevel', { region: regionName(region), level: current.level });
+      ? t('home.startEndless', { region: localizedRegion })
+      : t('home.startLevel', { region: localizedRegion, level: current.level });
 
   return (
     <ScreenBackground>
       <SafeAreaView style={styles.safe}>
         <ScrollView contentContainerStyle={styles.scroll} showsVerticalScrollIndicator={false}>
           <View style={styles.header}>
-            <View style={styles.headerBrand}>
-              <View style={styles.logoBubble}>
-                <Text style={styles.logoEmoji}>🌎</Text>
-              </View>
-              <View style={styles.headerText}>
-                <Text style={styles.title}>GeoQuest</Text>
-                <Text style={styles.subtitle} numberOfLines={1}>
-                  {t('home.tagline')}
-                </Text>
-              </View>
+            <Image
+              source={require('../assets/logo.png')}
+              style={styles.logo}
+              contentFit="contain"
+              accessibilityLabel="GeoQuest"
+            />
+            <View style={styles.headerCenter} pointerEvents="none">
+              <Image
+                source={require('../assets/logo-title.png')}
+                style={styles.titleWordmark}
+                contentFit="contain"
+                accessibilityLabel="GeoQuest"
+              />
+              <Text style={styles.subtitle} numberOfLines={1}>
+                {t('home.tagline')}
+              </Text>
             </View>
-            <Pressable style={styles.profileBtn} onPress={() => router.push('/profile')}>
+            <Pressable
+              style={({ pressed }) => [styles.profileBtn, pressed && styles.profileBtnPressed]}
+              onPress={() => router.push('/profile')}
+            >
               <Text style={styles.profileBtnText}>👤</Text>
             </Pressable>
           </View>
@@ -181,53 +214,65 @@ export default function HomeScreen() {
             mapEndless={mapEndlessBestByRegion}
           />
 
-          <View style={styles.section}>
-            <Text style={styles.sectionTitle}>{t('home.pickMode')}</Text>
+          {isChecked && !isOnline && <NetworkBanner />}
+
+          <HomePanel>
+            <HomeStepHeader
+              step={1}
+              stepLabel={t('home.stepQuiz')}
+              title={t('home.pickMode')}
+            />
             <QuizModeTabs
               selected={selectedMode}
               unlockedLevels={unlockedByMode}
+              disabledModes={offlineDisabledModes}
               onSelect={setSelectedMode}
             />
-          </View>
+          </HomePanel>
 
-          <SectionCard accentColor={meta.color}>
-            <View style={styles.sectionHeader}>
-              <Text style={styles.sectionTitleDark}>🗺️ {t('home.pickRegion')}</Text>
-              <Text style={styles.sectionHintDark}>{t('home.regionHint')}</Text>
-            </View>
+          <HomePanel>
+            <HomeStepHeader
+              step={2}
+              stepLabel={t('home.stepZone')}
+              title={t('home.pickRegion')}
+              hint={t('home.regionHint')}
+            />
             <RegionFilterBar
               selected={region}
               onSelect={setRegion}
               activeMode={selectedMode}
-              variant="surface"
               flagLevels={flagLevels}
               capitalLevels={capitalLevels}
               outlineLevels={outlineLevels}
               mapLevels={mapLevels}
             />
+          </HomePanel>
 
-            <View style={styles.divider} />
-
+          <HomePanel>
+            <HomeStepHeader step={3} stepLabel={t('home.stepMode')} />
             <FlagModePicker
               region={region}
               maxUnlockedLevel={maxUnlocked}
               selectedLevel={current.level}
               playMode={current.playMode}
               endlessBest={endlessBest}
-              accentColor={meta.color}
-              accentDark={meta.edgeColor}
               showTimerHint={meta.showTimerHint}
               onSelectLevel={(level) => updateModeState({ level })}
               onSelectPlayMode={(playMode) => updateModeState({ playMode })}
             />
+          </HomePanel>
 
+          <View style={styles.playSection}>
+            <HomeStepHeader step={4} stepLabel={t('home.stepPlay')} />
+            {currentModeBlocked && (
+              <Text style={styles.offlineHint}>{t('home.modeOfflineUnavailable')}</Text>
+            )}
             <PlayButton
               label={playLabel}
-              color={meta.color}
-              edgeColor={meta.edgeColor}
               onPress={handleStart}
+              disabled={currentModeBlocked}
             />
-          </SectionCard>
+          </View>
         </ScrollView>
       </SafeAreaView>
     </ScreenBackground>
@@ -238,83 +283,63 @@ const styles = StyleSheet.create({
   safe: { flex: 1 },
   scroll: {
     padding: spacing.lg,
-    gap: spacing.lg,
+    gap: spacing.lg + 4,
     paddingBottom: spacing.xl * 2,
   },
   header: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    gap: spacing.sm,
+    position: 'relative',
+    minHeight: 56,
+    marginBottom: spacing.xs,
   },
-  headerBrand: {
-    flex: 1,
-    flexDirection: 'row',
+  headerCenter: {
+    position: 'absolute',
+    left: 0,
+    right: 0,
     alignItems: 'center',
-    gap: spacing.sm,
-  },
-  headerText: {
-    flex: 1,
     gap: 2,
+    paddingHorizontal: 60,
   },
   profileBtn: {
-    backgroundColor: colors.surfaceGlass,
+    backgroundColor: colors.panel,
     width: 44,
     height: 44,
-    borderRadius: radius.full,
+    borderRadius: radius.md,
     alignItems: 'center',
     justifyContent: 'center',
-    borderWidth: 2,
-    borderColor: colors.surfaceGlassBorder,
+    borderWidth: 1,
+    borderColor: colors.panelBorder,
+  },
+  profileBtnPressed: {
+    transform: [{ translateY: 1 }],
   },
   profileBtnText: {
     fontSize: 20,
   },
-  logoBubble: {
-    width: 48,
-    height: 48,
-    borderRadius: radius.md,
-    backgroundColor: colors.surface,
-    alignItems: 'center',
-    justifyContent: 'center',
-    borderWidth: 2,
-    borderColor: colors.accent,
+  logo: {
+    width: 56,
+    height: 56,
   },
-  logoEmoji: { fontSize: 24 },
-  title: {
-    color: colors.text,
-    fontSize: 24,
-    fontWeight: '900',
-    letterSpacing: -0.5,
+  titleWordmark: {
+    height: 50,
+    aspectRatio: 1024 / 341,
   },
   subtitle: {
     color: colors.textMuted,
     fontSize: 13,
-    fontWeight: '600',
+    fontWeight: '500',
+    textAlign: 'center',
   },
-  section: {
+  playSection: {
     gap: spacing.sm,
+    paddingTop: spacing.xs,
   },
-  sectionHeader: {
-    gap: 2,
-  },
-  sectionTitle: {
-    color: colors.text,
-    fontSize: 16,
-    fontWeight: '800',
-  },
-  sectionTitleDark: {
-    color: colors.textOnSurface,
-    fontSize: 16,
-    fontWeight: '800',
-  },
-  sectionHintDark: {
-    color: colors.textMutedOnSurface,
-    fontSize: 12,
+  offlineHint: {
+    color: colors.textMuted,
+    fontSize: 13,
     fontWeight: '600',
-  },
-  divider: {
-    height: 1,
-    backgroundColor: colors.borderOnSurface,
+    textAlign: 'center',
   },
 });

@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import {
   ActivityIndicator,
+  Alert,
   Platform,
   Pressable,
   StyleSheet,
@@ -24,6 +25,7 @@ export function OnlineProfileCard() {
   const sendEmailOtp = useAuthStore((s) => s.sendEmailOtp);
   const verifyEmailOtp = useAuthStore((s) => s.verifyEmailOtp);
   const signOut = useAuthStore((s) => s.signOut);
+  const deleteAccount = useAuthStore((s) => s.deleteAccount);
   const syncNow = useAuthStore((s) => s.syncNow);
   const signInWithGoogle = useAuthStore((s) => s.signInWithGoogle);
   const clearOtpFlow = useAuthStore((s) => s.clearOtpFlow);
@@ -75,6 +77,25 @@ export function OnlineProfileCard() {
     setCode('');
     setFormError(null);
     setBusy(false);
+  };
+
+  const handleDeleteAccount = () => {
+    Alert.alert(t('auth.deleteAccountConfirmTitle'), t('auth.deleteAccountConfirmMessage'), [
+      { text: t('auth.deleteAccountCancel'), style: 'cancel' },
+      {
+        text: t('auth.deleteAccountConfirmButton'),
+        style: 'destructive',
+        onPress: async () => {
+          setBusy(true);
+          setFormError(null);
+          const error = await deleteAccount();
+          setBusy(false);
+          if (error) {
+            setFormError(resolveError(error) ?? t('auth.deleteAccountFailed'));
+          }
+        },
+      },
+    ]);
   };
 
   const handleGoogleSignIn = async () => {
@@ -140,6 +161,13 @@ export function OnlineProfileCard() {
             disabled={busy}
           >
             <Text style={styles.buttonGhostText}>{t('auth.signOut')}</Text>
+          </Pressable>
+          <Pressable
+            style={[styles.button, styles.buttonDanger, busy && styles.buttonDisabled]}
+            onPress={handleDeleteAccount}
+            disabled={busy}
+          >
+            <Text style={styles.buttonDangerText}>{t('auth.deleteAccount')}</Text>
           </Pressable>
         </View>
       </View>
@@ -397,5 +425,15 @@ const styles = StyleSheet.create({
   },
   buttonDisabled: {
     opacity: 0.6,
+  },
+  buttonDanger: {
+    backgroundColor: 'rgba(220, 38, 38, 0.1)',
+    borderWidth: 2,
+    borderColor: colors.error,
+  },
+  buttonDangerText: {
+    color: colors.error,
+    fontSize: 14,
+    fontWeight: '700',
   },
 });

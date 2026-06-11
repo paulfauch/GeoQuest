@@ -30,7 +30,7 @@ export function parseFlagLevels(raw: string | null): FlagLevelsByRegion | null {
     for (const region of REGIONS) {
       const value = parsed[region];
       if (typeof value === 'number' && value >= 1) {
-        defaults[region] = Math.floor(value);
+        defaults[region] = Math.min(Math.floor(value), MAX_FLAG_LEVEL + 1);
       }
     }
     return defaults;

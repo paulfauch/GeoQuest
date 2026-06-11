@@ -3,6 +3,7 @@ import { useRouter } from 'expo-router';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { ScreenBackground } from '@/components/ui/ScreenBackground';
 import { LanguagePicker } from '@/components/ui/LanguagePicker';
+import { AboutLegalCard } from '@/components/profile/AboutLegalCard';
 import { OnlineProfileCard } from '@/components/profile/OnlineProfileCard';
 import { useTranslation, useRegionName } from '@/i18n';
 import {
@@ -215,6 +216,10 @@ export default function ProfileScreen() {
             <View style={[styles.card, shadows.card]}>
               <LanguagePicker selected={locale} onSelect={setLocale} />
             </View>
+          </View>
+
+          <View style={styles.section}>
+            <AboutLegalCard />
           </View>
         </ScrollView>
       </SafeAreaView>

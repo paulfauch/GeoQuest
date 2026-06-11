@@ -5,6 +5,7 @@ import type { QuizPlayMode } from '@/types/flagMode';
 import { ENDLESS_MAX_FAILS } from '@/types/flagMode';
 import type { RegionFilter } from '@/types/country';
 import { useTranslation, useRegionName, useTierLabel } from '@/i18n';
+import { totalFlagLevelsPerRegion } from '@/types/regionProgress';
 
 interface FlagModePickerProps {
   region: RegionFilter;
@@ -12,11 +13,48 @@ interface FlagModePickerProps {
   selectedLevel: number;
   playMode: QuizPlayMode;
   endlessBest: number;
-  accentColor?: string;
-  accentDark?: string;
   showTimerHint?: boolean;
   onSelectLevel: (level: number) => void;
   onSelectPlayMode: (mode: QuizPlayMode) => void;
+}
+
+function SegmentedControl({
+  playMode,
+  onSelect,
+}: {
+  playMode: QuizPlayMode;
+  onSelect: (mode: QuizPlayMode) => void;
+}) {
+  const { t } = useTranslation();
+
+  return (
+    <View style={styles.segmented}>
+      {(['level', 'endless'] as const).map((mode) => {
+        const active = playMode === mode;
+        const label = mode === 'level' ? t('flagMode.levels') : t('flagMode.endless');
+        return (
+          <Pressable
+            key={mode}
+            onPress={() => onSelect(mode)}
+            style={[styles.segment, active && styles.segmentActive]}
+          >
+            <Text style={[styles.segmentText, active && styles.segmentTextActive]}>
+              {label}
+            </Text>
+          </Pressable>
+        );
+      })}
+    </View>
+  );
+}
+
+function LevelStat({ label, value }: { label: string; value: string }) {
+  return (
+    <View style={styles.statRow}>
+      <Text style={styles.statLabel}>{label}</Text>
+      <Text style={styles.statValue}>{value}</Text>
+    </View>
+  );
 }
 
 export function FlagModePicker({
@@ -25,8 +63,6 @@ export function FlagModePicker({
   selectedLevel,
   playMode,
   endlessBest,
-  accentColor = colors.primary,
-  accentDark = colors.primaryDark,
   showTimerHint = true,
   onSelectLevel,
   onSelectPlayMode,
@@ -34,7 +70,8 @@ export function FlagModePicker({
   const { t } = useTranslation();
   const regionName = useRegionName();
   const tierLabel = useTierLabel();
-  const levels = Array.from({ length: maxUnlockedLevel }, (_, i) => i + 1);
+  const totalLevels = totalFlagLevelsPerRegion();
+  const allLevels = Array.from({ length: totalLevels }, (_, i) => i + 1);
   const config = getFlagLevelConfig(selectedLevel);
   const endlessConfig = getEndlessFlagConfig(0);
   const isEndless = playMode === 'endless';
@@ -42,96 +79,92 @@ export function FlagModePicker({
 
   return (
     <View style={styles.container}>
-      <View style={styles.modeRow}>
-        <Pressable
-          onPress={() => onSelectPlayMode('level')}
-          style={[
-            styles.modeChip,
-            playMode === 'level' && { backgroundColor: accentColor, borderColor: accentDark },
-          ]}
-        >
-          <Text style={[styles.modeText, playMode === 'level' && styles.modeTextActive]}>
-            {t('flagMode.levelMode')}
-          </Text>
-        </Pressable>
-        <Pressable
-          onPress={() => onSelectPlayMode('endless')}
-          style={[
-            styles.modeChip,
-            playMode === 'endless' && { backgroundColor: accentColor, borderColor: accentDark },
-          ]}
-        >
-          <Text style={[styles.modeText, playMode === 'endless' && styles.modeTextActive]}>
-            {t('flagMode.endless')}
-          </Text>
-        </Pressable>
-      </View>
+      <SegmentedControl playMode={playMode} onSelect={onSelectPlayMode} />
 
       {!isEndless && (
         <>
-          <Text style={styles.levelLabel}>
-            {t('flagMode.chooseLevel', { region: localizedRegion })}
-          </Text>
           <ScrollView
             horizontal
             showsHorizontalScrollIndicator={false}
             contentContainerStyle={styles.levelScroll}
           >
-            {levels.map((lv) => {
+            {allLevels.map((lv) => {
               const active = lv === selectedLevel;
-              const lvConfig = getFlagLevelConfig(lv);
+              const locked = lv > maxUnlockedLevel;
               return (
                 <Pressable
                   key={lv}
+                  disabled={locked}
                   onPress={() => onSelectLevel(lv)}
                   style={[
-                    styles.levelChip,
-                    active && { backgroundColor: colors.surfaceSoft, borderColor: accentColor },
+                    styles.levelPill,
+                    active && styles.levelPillActive,
+                    locked && styles.levelPillLocked,
                   ]}
                 >
-                  <Text style={[styles.levelNumber, active && { color: accentColor }]}>{lv}</Text>
-                  <Text style={[styles.levelTier, active && { color: accentDark }]}>
-                    {tierLabel(lvConfig.label)}
-                  </Text>
+                  {locked ? (
+                    <Text style={styles.lockIcon}>🔒</Text>
+                  ) : (
+                    <Text style={[styles.levelPillNum, active && styles.levelPillNumActive]}>
+                      {lv}
+                    </Text>
+                  )}
                 </Pressable>
               );
             })}
           </ScrollView>
+
+          <View style={styles.levelCard}>
+            <Text style={styles.levelCardTitle}>
+              {t('flagMode.levelCardTitle', {
+                level: selectedLevel,
+                tier: tierLabel(config.label),
+              })}
+            </Text>
+            <View style={styles.statsGrid}>
+              <LevelStat
+                label={t('flagMode.statQuestionsLabel')}
+                value={t('flagMode.statQuestions', { count: config.totalRounds })}
+              />
+              <LevelStat
+                label={t('flagMode.statChoicesLabel')}
+                value={t('flagMode.statChoices', { count: config.optionCount })}
+              />
+              {showTimerHint && (
+                <LevelStat
+                  label={t('flagMode.statTimeLabel')}
+                  value={t('flagMode.statTime', { sec: config.timeLimitSec })}
+                />
+              )}
+              <LevelStat
+                label={t('flagMode.statPassLabel')}
+                value={t('flagMode.statPass', { percent: config.passAccuracy })}
+              />
+            </View>
+          </View>
         </>
       )}
 
-      <View style={styles.summary}>
-        <Text style={styles.summaryText}>
-          {isEndless
-            ? showTimerHint
-              ? t('flagMode.summaryEndless', {
-                  region: localizedRegion,
+      {isEndless && (
+        <View style={styles.levelCard}>
+          <Text style={styles.levelCardTitle}>
+            {t('flagMode.endlessTitle', { region: localizedRegion })}
+          </Text>
+          <Text style={styles.endlessDesc}>
+            {showTimerHint
+              ? t('flagMode.endlessDescTimed', {
                   maxFails: ENDLESS_MAX_FAILS,
                   time: endlessConfig.timeLimitSec,
                 })
-              : t('flagMode.summaryEndlessNoTimer', {
-                  region: localizedRegion,
-                  maxFails: ENDLESS_MAX_FAILS,
-                })
-            : showTimerHint
-              ? t('flagMode.summaryLevelTimed', {
-                  rounds: config.totalRounds,
-                  options: config.optionCount,
-                  pass: config.passAccuracy,
-                  tier: tierLabel(config.label),
-                  time: config.timeLimitSec,
-                })
-              : t('flagMode.summaryLevel', {
-                  rounds: config.totalRounds,
-                  options: config.optionCount,
-                  pass: config.passAccuracy,
-                  tier: tierLabel(config.label),
-                })}
-        </Text>
-        {isEndless && endlessBest > 0 && (
-          <Text style={styles.highScore}>{t('flagMode.highScore', { score: endlessBest })}</Text>
-        )}
-      </View>
+              : t('flagMode.endlessDesc', { maxFails: ENDLESS_MAX_FAILS })}
+          </Text>
+          {endlessBest > 0 && (
+            <Text style={styles.highScore}>
+              {t('flagMode.highScore', { score: endlessBest })}
+            </Text>
+          )}
+        </View>
+      )}
     </View>
   );
 }
@@ -140,74 +173,108 @@ const styles = StyleSheet.create({
   container: {
     gap: spacing.md,
   },
-  modeRow: {
+  segmented: {
     flexDirection: 'row',
-    gap: spacing.sm,
+    backgroundColor: colors.panelItem,
+    borderRadius: radius.full,
+    padding: 3,
+    borderWidth: 1,
+    borderColor: colors.panelItemBorder,
   },
-  modeChip: {
+  segment: {
     flex: 1,
     paddingVertical: spacing.sm,
     borderRadius: radius.full,
-    backgroundColor: colors.surfaceSoft,
     alignItems: 'center',
-    borderWidth: 2,
-    borderColor: colors.borderOnSurface,
   },
-  modeText: {
-    color: colors.textMutedOnSurface,
+  segmentActive: {
+    backgroundColor: colors.accentBlue,
+  },
+  segmentText: {
+    color: colors.textMuted,
     fontSize: 13,
-    fontWeight: '800',
-  },
-  modeTextActive: {
-    color: colors.white,
-  },
-  levelLabel: {
-    color: colors.textMutedOnSurface,
-    fontSize: 12,
     fontWeight: '700',
-    textTransform: 'uppercase',
-    letterSpacing: 0.6,
+  },
+  segmentTextActive: {
+    color: colors.white,
+    fontWeight: '800',
   },
   levelScroll: {
-    gap: spacing.sm,
+    gap: spacing.xs,
     paddingVertical: 2,
   },
-  levelChip: {
-    width: 64,
-    paddingVertical: spacing.sm,
-    borderRadius: radius.md,
-    backgroundColor: colors.surfaceSoft,
+  levelPill: {
+    width: 40,
+    height: 40,
+    borderRadius: radius.sm,
     alignItems: 'center',
-    borderWidth: 2,
-    borderColor: colors.borderOnSurface,
-    gap: 2,
+    justifyContent: 'center',
+    backgroundColor: colors.panelItem,
+    borderWidth: 1.5,
+    borderColor: colors.panelItemBorder,
   },
-  levelNumber: {
-    color: colors.textOnSurface,
-    fontSize: 20,
-    fontWeight: '900',
+  levelPillActive: {
+    backgroundColor: colors.panelItemActive,
+    borderColor: colors.accentBlue,
   },
-  levelTier: {
-    color: colors.textMutedOnSurface,
-    fontSize: 9,
-    fontWeight: '700',
-    textTransform: 'uppercase',
+  levelPillLocked: {
+    opacity: 0.45,
   },
-  summary: {
-    backgroundColor: colors.surfaceSoft,
+  levelPillNum: {
+    color: colors.textSecondary,
+    fontSize: 15,
+    fontWeight: '800',
+  },
+  levelPillNumActive: {
+    color: colors.text,
+  },
+  lockIcon: {
+    fontSize: 14,
+  },
+  levelCard: {
+    backgroundColor: colors.panelItem,
     borderRadius: radius.md,
-    padding: spacing.sm,
-    gap: spacing.xs,
+    padding: spacing.md,
+    borderWidth: 1,
+    borderColor: colors.panelItemBorder,
+    gap: spacing.sm,
   },
-  summaryText: {
-    color: colors.textMutedOnSurface,
+  levelCardTitle: {
+    color: colors.text,
+    fontSize: 15,
+    fontWeight: '800',
+  },
+  statsGrid: {
+    gap: spacing.xs + 2,
+  },
+  statRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    gap: spacing.sm,
+  },
+  statLabel: {
+    color: colors.textMuted,
     fontSize: 12,
     fontWeight: '600',
-    lineHeight: 18,
+    flex: 1,
+  },
+  statValue: {
+    color: colors.textSecondary,
+    fontSize: 12,
+    fontWeight: '700',
+    textAlign: 'right',
+  },
+  endlessDesc: {
+    color: colors.textMuted,
+    fontSize: 13,
+    fontWeight: '500',
+    lineHeight: 19,
   },
   highScore: {
-    color: colors.goldDark,
+    color: colors.primaryLight,
     fontSize: 13,
     fontWeight: '800',
+    marginTop: spacing.xs,
   },
 });

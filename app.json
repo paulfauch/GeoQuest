@@ -14,9 +14,9 @@
     },
     "newArchEnabled": true,
     "splash": {
-      "image": "./assets/splash-icon.png",
-      "resizeMode": "contain",
-      "backgroundColor": "#0B1426"
+      "image": "./assets/splash.png",
+      "resizeMode": "cover",
+      "backgroundColor": "#0a1628"
     },
     "ios": {
       "supportsTablet": true,
@@ -44,13 +44,16 @@
           "barStyle": "light"
         }
       ],
-      "expo-web-browser"
+      "expo-web-browser",
+      "./plugins/withAndroidReleaseSigning"
     ],
     "experiments": {
       "typedRoutes": true
     },
     "extra": {
       "router": {},
+      "privacyPolicyUrl": "https://paulfauch.github.io/GeoQuest/docs/privacy-policy.html",
+      "supportEmail": "geoquest@paulfauch.dev",
       "expo-navigation-bar": {
         "backgroundColor": "#0F766E",
         "barStyle": "light"

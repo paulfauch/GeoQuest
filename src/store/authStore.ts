@@ -3,6 +3,7 @@ import type { Session, User } from '@supabase/supabase-js';
 import { getSupabase, isSupabaseConfigured } from '@/lib/supabase';
 import { createSessionFromOAuthUrl, signInWithGoogleOAuth } from '@/lib/googleAuth';
 import { syncCloudProfile } from '@/services/cloudSync';
+import { clearAllLocalData } from '@/services/localData';
 
 export type SyncStatus = 'idle' | 'syncing' | 'synced' | 'error';
 
@@ -21,6 +22,7 @@ interface AuthState {
   signInWithGoogle: () => Promise<string | null>;
   handleOAuthCallback: (url: string) => Promise<string | null>;
   signOut: () => Promise<void>;
+  deleteAccount: () => Promise<string | null>;
   syncNow: () => Promise<string | null>;
   clearOtpFlow: () => void;
 }
@@ -164,6 +166,32 @@ export const useAuthStore = create<AuthState>((set, get) => ({
       syncError: null,
       lastSyncedAt: null,
     });
+  },
+
+  deleteAccount: async () => {
+    const supabase = getSupabase();
+    if (!supabase) return 'auth.notConfigured';
+
+    const userId = get().user?.id;
+    if (!userId) return 'auth.notConfigured';
+
+    const { error: rpcError } = await supabase.rpc('delete_own_account');
+    if (rpcError) return rpcError.message;
+
+    await supabase.auth.signOut();
+    await clearAllLocalData();
+
+    set({
+      session: null,
+      user: null,
+      otpEmail: null,
+      otpSent: false,
+      syncStatus: 'idle',
+      syncError: null,
+      lastSyncedAt: null,
+    });
+
+    return null;
   },
 
   syncNow: async () => {

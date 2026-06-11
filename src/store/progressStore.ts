@@ -2,6 +2,7 @@ import { create } from 'zustand';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { scheduleCloudSync } from '../services/cloudSync';
 import type { RegionFilter } from '../types/country';
+import { MAX_FLAG_LEVEL } from '../types/flagMode';
 import {
   createDefaultCapitalLevels,
   createDefaultEndlessBest,
@@ -94,7 +95,12 @@ function completeLevel(
     return { passed, leveledUp: false, nextLevels: null };
   }
 
-  const nextLevels = { ...levels, [region]: maxUnlocked + 1 };
+  const nextUnlocked = Math.min(maxUnlocked + 1, MAX_FLAG_LEVEL + 1);
+  if (nextUnlocked === maxUnlocked) {
+    return { passed: true, leveledUp: false, nextLevels: null };
+  }
+
+  const nextLevels = { ...levels, [region]: nextUnlocked };
   return { passed: true, leveledUp: true, nextLevels };
 }
 
@@ -157,7 +163,7 @@ export const useProgressStore = create<ProgressState>((set, get) => ({
       let mapEndlessBestByRegion = parseEndlessBest(storedMapBest) ?? createDefaultEndlessBest();
 
       if (!storedFlagLevels && legacyLevel) {
-        const lv = Math.max(1, parseInt(legacyLevel, 10) || 1);
+        const lv = Math.min(Math.max(1, parseInt(legacyLevel, 10) || 1), MAX_FLAG_LEVEL + 1);
         flagLevels = createDefaultFlagLevels();
         flagLevels.World = lv;
       }
@@ -184,13 +190,13 @@ export const useProgressStore = create<ProgressState>((set, get) => ({
     }
   },
 
-  getFlagLevel: (region) => get().flagLevels[region],
+  getFlagLevel: (region) => Math.min(get().flagLevels[region], MAX_FLAG_LEVEL + 1),
   getEndlessBest: (region) => get().endlessBestByRegion[region],
-  getCapitalLevel: (region) => get().capitalLevels[region],
+  getCapitalLevel: (region) => Math.min(get().capitalLevels[region], MAX_FLAG_LEVEL + 1),
   getCapitalEndlessBest: (region) => get().capitalEndlessBestByRegion[region],
-  getOutlineLevel: (region) => get().outlineLevels[region],
+  getOutlineLevel: (region) => Math.min(get().outlineLevels[region], MAX_FLAG_LEVEL + 1),
   getOutlineEndlessBest: (region) => get().outlineEndlessBestByRegion[region],
-  getMapLevel: (region) => get().mapLevels[region],
+  getMapLevel: (region) => Math.min(get().mapLevels[region], MAX_FLAG_LEVEL + 1),
   getMapEndlessBest: (region) => get().mapEndlessBestByRegion[region],
 
   completeFlagLevel: (region, accuracy, passThreshold, playedLevel) => {

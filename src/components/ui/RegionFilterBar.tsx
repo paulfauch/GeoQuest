@@ -1,16 +1,14 @@
-import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Pressable, StyleSheet, Text, View } from 'react-native';
 import * as Haptics from 'expo-haptics';
-import { getModeMeta } from '@/constants/modes';
 import { colors, radius, spacing } from '@/constants/theme';
 import type { GameMode, RegionFilter } from '@/types/country';
 import { REGIONS } from '@/types/country';
 import type { FlagLevelsByRegion } from '@/types/regionProgress';
 import {
   completedLevelsForRegion,
-  formatLevelProgress,
   totalFlagLevelsPerRegion,
 } from '@/types/regionProgress';
-import { useRegionName } from '@/i18n';
+import { useTranslation, useRegionName } from '@/i18n';
 
 const REGION_EMOJI: Record<RegionFilter, string> = {
   World: '🌍',
@@ -25,8 +23,6 @@ interface RegionFilterBarProps {
   selected: RegionFilter;
   onSelect: (region: RegionFilter) => void;
   activeMode?: GameMode;
-  /** Use `surface` when rendered on a parchment card */
-  variant?: 'overlay' | 'surface';
   flagLevels?: FlagLevelsByRegion;
   capitalLevels?: FlagLevelsByRegion;
   outlineLevels?: FlagLevelsByRegion;
@@ -59,23 +55,17 @@ export function RegionFilterBar({
   selected,
   onSelect,
   activeMode,
-  variant = 'overlay',
   flagLevels,
   capitalLevels,
   outlineLevels,
   mapLevels,
 }: RegionFilterBarProps) {
+  const { t } = useTranslation();
   const regionName = useRegionName();
   const totalLevels = totalFlagLevelsPerRegion();
-  const modeMeta = activeMode ? getModeMeta(activeMode) : null;
-  const onSurface = variant === 'surface';
 
   return (
-    <ScrollView
-      horizontal
-      showsHorizontalScrollIndicator={false}
-      contentContainerStyle={styles.scroll}
-    >
+    <View style={styles.grid}>
       {REGIONS.map((region) => {
         const active = region === selected;
         const unlocked = getUnlockedForMode(
@@ -86,12 +76,7 @@ export function RegionFilterBar({
           outlineLevels,
           mapLevels,
         );
-        const progress =
-          unlocked != null && modeMeta
-            ? `${modeMeta.progressEmoji} ${formatLevelProgress(completedLevelsForRegion(unlocked), totalLevels)}`
-            : null;
-
-        const accent = modeMeta?.color ?? colors.primary;
+        const done = unlocked != null ? completedLevelsForRegion(unlocked) : 0;
 
         return (
           <Pressable
@@ -100,96 +85,68 @@ export function RegionFilterBar({
               Haptics.selectionAsync();
               onSelect(region);
             }}
-            style={[
-              styles.chip,
-              onSurface ? styles.chipSurface : styles.chipOverlay,
-              active &&
-                (onSurface
-                  ? { backgroundColor: colors.surfaceSoft, borderColor: accent }
-                  : styles.chipOverlayActive),
-            ]}
+            style={[styles.chip, active && styles.chipActive]}
           >
             <Text style={styles.chipEmoji}>{REGION_EMOJI[region]}</Text>
-            <View style={styles.chipTextBlock}>
-              <Text
-                style={[
-                  styles.chipText,
-                  onSurface
-                    ? active
-                      ? styles.chipTextSurfaceActive
-                      : styles.chipTextSurface
-                    : active
-                      ? styles.chipTextOverlayActive
-                      : styles.chipTextOverlay,
-                ]}
-              >
-                {regionName(region)}
+            <Text style={[styles.chipName, active && styles.chipNameActive]}>
+              {regionName(region)}
+            </Text>
+            {activeMode && (
+              <Text style={[styles.chipProgress, active && styles.chipProgressActive]}>
+                {t('home.regionLevels', { done, total: totalLevels })}
               </Text>
-              {progress && (
-                <Text
-                  style={[
-                    styles.chipLevel,
-                    active && { color: onSurface ? accent : colors.accent },
-                  ]}
-                >
-                  {progress}
-                </Text>
-              )}
-            </View>
+            )}
           </Pressable>
         );
       })}
-    </ScrollView>
+    </View>
   );
 }
 
 const styles = StyleSheet.create({
-  scroll: {
+  grid: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
     gap: spacing.sm,
-    paddingVertical: 2,
   },
   chip: {
-    flexDirection: 'row',
+    width: '31%',
+    flexGrow: 1,
     alignItems: 'center',
-    gap: 6,
-    paddingHorizontal: spacing.md,
-    paddingVertical: spacing.sm,
-    borderRadius: radius.full,
+    paddingVertical: spacing.sm + 2,
+    paddingHorizontal: spacing.xs,
+    borderRadius: radius.md,
+    borderWidth: 1.5,
+    backgroundColor: colors.panelItem,
+    borderColor: colors.panelItemBorder,
+    gap: 3,
+    minHeight: 72,
+    justifyContent: 'center',
+  },
+  chipActive: {
+    backgroundColor: colors.panelItemActive,
+    borderColor: colors.accentBlue,
     borderWidth: 2,
   },
-  chipOverlay: {
-    backgroundColor: colors.surfaceGlass,
-    borderColor: colors.surfaceGlassBorder,
+  chipEmoji: {
+    fontSize: 20,
   },
-  chipOverlayActive: {
-    backgroundColor: colors.surface,
-    borderColor: colors.surface,
-  },
-  chipSurface: {
-    backgroundColor: colors.surfaceElevated,
-    borderColor: colors.borderOnSurface,
-  },
-  chipEmoji: { fontSize: 16 },
-  chipTextBlock: { gap: 1 },
-  chipText: {
-    fontSize: 13,
-    fontWeight: '700',
-  },
-  chipTextOverlay: {
-    color: colors.textMuted,
-  },
-  chipTextOverlayActive: {
-    color: colors.textOnSurface,
-  },
-  chipTextSurface: {
-    color: colors.textMutedOnSurface,
-  },
-  chipTextSurfaceActive: {
-    color: colors.textOnSurface,
-  },
-  chipLevel: {
-    color: colors.textMutedOnSurface,
-    fontSize: 10,
+  chipName: {
+    fontSize: 12,
     fontWeight: '800',
+    color: colors.textSecondary,
+    textAlign: 'center',
+  },
+  chipNameActive: {
+    color: colors.text,
+  },
+  chipProgress: {
+    fontSize: 10,
+    fontWeight: '600',
+    color: colors.textMuted,
+    textAlign: 'center',
+  },
+  chipProgressActive: {
+    color: colors.textSecondary,
   },
 });

@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { LayoutAnimation, Platform, Pressable, ScrollView, StyleSheet, Text, UIManager, View } from 'react-native';
 import * as Haptics from 'expo-haptics';
 import { QUIZ_MODES } from '@/constants/modes';
-import { colors, radius, spacing } from '@/constants/theme';
+import { colors, radius, spacing, stroke } from '@/constants/theme';
 import type { GameMode, RegionFilter } from '@/types/country';
 import { REGIONS } from '@/types/country';
 import type {
@@ -74,16 +74,25 @@ const REGION_EMOJI: Record<RegionFilter, string> = {
 function ProgressBar({
   percent,
   color,
-  height = 8,
+  height = 10,
 }: {
   percent: number;
   color: string;
   height?: number;
 }) {
   const clamped = Math.min(100, Math.max(0, percent));
+  const segments = 10;
   return (
-    <View style={[styles.barTrack, { height }]}>
-      <View style={[styles.barFill, { width: `${clamped}%`, backgroundColor: color }]} />
+    <View style={[styles.barTrack, { height: height + 4 }]}>
+      <View style={[styles.barInner, { height }]}>
+        <View style={[styles.barFill, { width: `${clamped}%`, backgroundColor: color }]} />
+        {Array.from({ length: segments - 1 }, (_, i) => (
+          <View
+            key={i}
+            style={[styles.barSegment, { left: `${((i + 1) / segments) * 100}%` }]}
+          />
+        ))}
+      </View>
     </View>
   );
 }
@@ -154,7 +163,9 @@ export function GlobalProgressCard({
     perRegionTotal > 0 ? Math.round((regionCompleted / perRegionTotal) * 100) : 0;
 
   return (
-    <View style={styles.card}>
+    <View style={styles.cardOuter}>
+      <View style={styles.cardEdge} />
+      <View style={styles.card}>
       <View style={styles.accentStripe} />
 
       <View style={styles.body}>
@@ -236,7 +247,7 @@ export function GlobalProgressCard({
           return (
             <View
               key={meta.mode}
-              style={[styles.modeRow, active && { borderColor: meta.color, backgroundColor: colors.surfaceTint }]}
+              style={[styles.modeRow, active && { borderColor: meta.color, backgroundColor: colors.panelItemActive }]}
             >
               <View style={styles.modeRowTop}>
                 <Text style={styles.modeEmoji}>{meta.emoji}</Text>
@@ -271,21 +282,39 @@ export function GlobalProgressCard({
           </>
         )}
       </View>
+      </View>
     </View>
   );
 }
 
+const CARD_DEPTH = 5;
+
 const styles = StyleSheet.create({
+  cardOuter: {
+    position: 'relative',
+    marginBottom: CARD_DEPTH,
+  },
+  cardEdge: {
+    position: 'absolute',
+    left: stroke.thin,
+    right: stroke.thin,
+    bottom: 0,
+    height: CARD_DEPTH,
+    backgroundColor: colors.panelBorder,
+    borderBottomLeftRadius: radius.lg,
+    borderBottomRightRadius: radius.lg,
+  },
   card: {
     borderRadius: radius.lg,
     overflow: 'hidden',
-    borderWidth: 2,
-    borderColor: colors.surfaceGlassBorder,
-    backgroundColor: colors.surfaceGlass,
+    borderWidth: stroke.medium,
+    borderColor: colors.panelBorder,
+    backgroundColor: colors.panel,
+    marginBottom: CARD_DEPTH,
   },
   accentStripe: {
-    height: 3,
-    backgroundColor: colors.accent,
+    height: 5,
+    backgroundColor: colors.primary,
   },
   body: {
     padding: spacing.md,
@@ -321,16 +350,16 @@ const styles = StyleSheet.create({
   },
   percentBadge: {
     alignItems: 'center',
-    backgroundColor: 'rgba(201,162,39,0.18)',
+    backgroundColor: colors.surface,
     borderRadius: radius.md,
     paddingHorizontal: spacing.sm + 2,
     paddingVertical: spacing.xs + 2,
-    borderWidth: 1,
-    borderColor: 'rgba(201,162,39,0.35)',
+    borderWidth: stroke.medium,
+    borderColor: colors.primary,
     minWidth: 64,
   },
   percentValue: {
-    color: colors.accent,
+    color: colors.primaryDark,
     fontSize: 22,
     fontWeight: '900',
   },
@@ -342,13 +371,29 @@ const styles = StyleSheet.create({
   },
   barTrack: {
     width: '100%',
-    backgroundColor: colors.surfaceTintStrong,
+    backgroundColor: colors.panelItem,
+    borderRadius: radius.full,
+    padding: 2,
+    borderWidth: stroke.thin,
+    borderColor: colors.panelBorder,
+  },
+  barInner: {
+    width: '100%',
     borderRadius: radius.full,
     overflow: 'hidden',
+    backgroundColor: colors.panelDivider,
+    position: 'relative',
   },
   barFill: {
     height: '100%',
     borderRadius: radius.full,
+  },
+  barSegment: {
+    position: 'absolute',
+    top: 0,
+    bottom: 0,
+    width: 2,
+    backgroundColor: colors.panelBorder,
   },
   toggleRow: {
     flexDirection: 'row',
@@ -364,7 +409,7 @@ const styles = StyleSheet.create({
     fontWeight: '700',
   },
   chevron: {
-    color: colors.accent,
+    color: colors.primary,
     fontSize: 10,
     fontWeight: '900',
   },
@@ -385,14 +430,14 @@ const styles = StyleSheet.create({
     paddingVertical: spacing.sm,
     borderRadius: radius.md,
     borderWidth: 2,
-    borderColor: colors.surfaceGlassBorder,
-    backgroundColor: colors.surfaceTint,
+    borderColor: colors.panelBorder,
+    backgroundColor: colors.panelItem,
     gap: 2,
     alignItems: 'center',
   },
   regionChipActive: {
-    borderColor: colors.accent,
-    backgroundColor: 'rgba(201,162,39,0.18)',
+    borderColor: colors.primary,
+    backgroundColor: colors.panelItemActive,
   },
   regionChipEmoji: {
     fontSize: 18,
@@ -412,7 +457,7 @@ const styles = StyleSheet.create({
     fontWeight: '700',
   },
   regionChipStatActive: {
-    color: colors.accent,
+    color: colors.primaryDark,
   },
   modeRow: {
     gap: 6,
@@ -449,11 +494,13 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    backgroundColor: colors.surfaceTint,
+    backgroundColor: colors.panelItem,
     borderRadius: radius.md,
     paddingHorizontal: spacing.sm + 2,
     paddingVertical: spacing.sm,
     marginTop: 2,
+    borderWidth: 1,
+    borderColor: colors.panelBorder,
   },
   regionSummaryTitle: {
     flex: 1,
@@ -462,7 +509,7 @@ const styles = StyleSheet.create({
     fontWeight: '800',
   },
   regionSummaryStat: {
-    color: colors.accent,
+    color: colors.primaryDark,
     fontSize: 13,
     fontWeight: '900',
   },

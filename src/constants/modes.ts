@@ -11,6 +11,7 @@ export interface ModeMeta {
   descKey: TranslationKey;
   progressEmoji: string;
   showTimerHint: boolean;
+  requiresNetwork: boolean;
 }
 
 export const QUIZ_MODES: ModeMeta[] = [
@@ -18,41 +19,45 @@ export const QUIZ_MODES: ModeMeta[] = [
     mode: 'flag',
     emoji: '🏳️',
     color: colors.flag,
-    edgeColor: colors.primaryDark,
+    edgeColor: '#3451B2',
     titleKey: 'game.flag.title',
     descKey: 'game.flag.desc',
     progressEmoji: '🏳',
     showTimerHint: true,
+    requiresNetwork: true,
   },
   {
     mode: 'capital',
     emoji: '🏛️',
     color: colors.capital,
-    edgeColor: '#7C3AED',
+    edgeColor: '#7B2CBF',
     titleKey: 'game.capital.title',
     descKey: 'game.capital.desc',
     progressEmoji: '🏛',
     showTimerHint: true,
+    requiresNetwork: false,
   },
   {
     mode: 'outline',
     emoji: '🗺️',
     color: colors.outline,
-    edgeColor: '#059669',
+    edgeColor: '#05A77B',
     titleKey: 'game.outline.title',
     descKey: 'game.outline.desc',
     progressEmoji: '🗺',
     showTimerHint: false,
+    requiresNetwork: true,
   },
   {
     mode: 'map',
     emoji: '📍',
     color: colors.map,
-    edgeColor: '#D97706',
+    edgeColor: '#C76A00',
     titleKey: 'game.map.title',
     descKey: 'game.map.desc',
     progressEmoji: '📍',
     showTimerHint: false,
+    requiresNetwork: false,
   },
 ];
 

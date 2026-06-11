@@ -1,5 +1,5 @@
 import { StyleSheet, Text, View } from 'react-native';
-import { colors, radius, spacing } from '@/constants/theme';
+import { colors, radius, spacing, stroke } from '@/constants/theme';
 
 interface StatPillProps {
   icon: string;
@@ -13,15 +13,19 @@ export function StatPill({
   icon,
   label,
   value,
-  accent = colors.gold,
+  accent = colors.primary,
   compact = false,
 }: StatPillProps) {
   return (
     <View style={[styles.pill, compact && styles.pillCompact, { borderColor: accent }]}>
-      <Text style={[styles.icon, compact && styles.iconCompact]}>{icon}</Text>
+      <View style={[styles.iconBubble, { backgroundColor: accent }]}>
+        <Text style={[styles.icon, compact && styles.iconCompact]}>{icon}</Text>
+      </View>
       <View>
         <Text style={[styles.label, compact && styles.labelCompact]}>{label}</Text>
-        <Text style={[styles.value, compact && styles.valueCompact, { color: accent }]}>{value}</Text>
+        <Text style={[styles.value, compact && styles.valueCompact, { color: colors.textOnSurface }]}>
+          {value}
+        </Text>
       </View>
     </View>
   );
@@ -33,37 +37,46 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: spacing.sm,
     backgroundColor: colors.surface,
-    paddingHorizontal: spacing.md,
-    paddingVertical: spacing.sm,
-    borderRadius: radius.full,
-    borderWidth: 2,
-  },
-  pillCompact: {
     paddingHorizontal: spacing.sm + 2,
     paddingVertical: spacing.xs + 2,
+    paddingRight: spacing.md,
+    borderRadius: radius.full,
+    borderWidth: stroke.medium,
+    borderColor: colors.strokeDark,
+  },
+  pillCompact: {
+    paddingHorizontal: spacing.sm,
+    paddingVertical: spacing.xs,
     gap: spacing.xs + 2,
   },
+  iconBubble: {
+    width: 28,
+    height: 28,
+    borderRadius: radius.sm,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
   icon: {
-    fontSize: 20,
+    fontSize: 14,
   },
   iconCompact: {
-    fontSize: 16,
+    fontSize: 12,
   },
   label: {
     color: colors.textMutedOnSurface,
-    fontSize: 10,
-    fontWeight: '700',
+    fontSize: 9,
+    fontWeight: '800',
     textTransform: 'uppercase',
     letterSpacing: 0.5,
   },
   labelCompact: {
-    fontSize: 9,
+    fontSize: 8,
   },
   value: {
-    fontSize: 16,
-    fontWeight: '800',
+    fontSize: 15,
+    fontWeight: '900',
   },
   valueCompact: {
-    fontSize: 14,
+    fontSize: 13,
   },
 });
