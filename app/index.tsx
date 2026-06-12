@@ -27,12 +27,14 @@ function defaultModePlayState(
   capital: number,
   outline: number,
   map: number,
+  monument: number,
 ): ModePlayState {
   return {
     flag: { level: flag, playMode: 'level' },
     capital: { level: capital, playMode: 'level' },
     outline: { level: outline, playMode: 'level' },
     map: { level: map, playMode: 'level' },
+    monument: { level: monument, playMode: 'level' },
   };
 }
 
@@ -47,25 +49,28 @@ export default function HomeScreen() {
   const capitalLevels = useProgressStore((s) => s.capitalLevels);
   const outlineLevels = useProgressStore((s) => s.outlineLevels);
   const mapLevels = useProgressStore((s) => s.mapLevels);
+  const monumentLevels = useProgressStore((s) => s.monumentLevels);
   const endlessBestByRegion = useProgressStore((s) => s.endlessBestByRegion);
   const capitalEndlessBestByRegion = useProgressStore((s) => s.capitalEndlessBestByRegion);
   const outlineEndlessBestByRegion = useProgressStore((s) => s.outlineEndlessBestByRegion);
   const mapEndlessBestByRegion = useProgressStore((s) => s.mapEndlessBestByRegion);
+  const monumentEndlessBestByRegion = useProgressStore((s) => s.monumentEndlessBestByRegion);
   const getEndlessBest = useProgressStore((s) => s.getEndlessBest);
   const getCapitalEndlessBest = useProgressStore((s) => s.getCapitalEndlessBest);
   const getOutlineEndlessBest = useProgressStore((s) => s.getOutlineEndlessBest);
   const getMapEndlessBest = useProgressStore((s) => s.getMapEndlessBest);
+  const getMonumentEndlessBest = useProgressStore((s) => s.getMonumentEndlessBest);
   const hydrate = useProgressStore((s) => s.hydrate);
 
   const [selectedMode, setSelectedMode] = useState<GameMode>('flag');
   const [modeState, setModeState] = useState<ModePlayState>(() =>
-    defaultModePlayState(1, 1, 1, 1),
+    defaultModePlayState(1, 1, 1, 1, 1),
   );
   const { isOnline, isChecked } = useNetworkStatus();
 
   const offlineDisabledModes = useMemo(() => {
     if (!isChecked || isOnline) return [] as GameMode[];
-    return (['flag', 'capital', 'outline', 'map'] as GameMode[]).filter(
+    return (['flag', 'capital', 'outline', 'map', 'monument'] as GameMode[]).filter(
       (mode) => getModeMeta(mode).requiresNetwork,
     );
   }, [isChecked, isOnline]);
@@ -77,6 +82,7 @@ export default function HomeScreen() {
   const regionCapitalLevel = capitalLevels[region];
   const regionOutlineLevel = outlineLevels[region];
   const regionMapLevel = mapLevels[region];
+  const regionMonumentLevel = monumentLevels[region];
 
   const unlockedByMode = useMemo(
     () => ({
@@ -84,13 +90,14 @@ export default function HomeScreen() {
       capital: regionCapitalLevel,
       outline: regionOutlineLevel,
       map: regionMapLevel,
+      monument: regionMonumentLevel,
     }),
-    [regionFlagLevel, regionCapitalLevel, regionOutlineLevel, regionMapLevel],
+    [regionFlagLevel, regionCapitalLevel, regionOutlineLevel, regionMapLevel, regionMonumentLevel],
   );
 
   useEffect(() => {
     if (currentModeBlocked) {
-      const fallback = (['capital', 'map', 'flag', 'outline'] as GameMode[]).find(
+      const fallback = (['capital', 'map', 'flag', 'outline', 'monument'] as GameMode[]).find(
         (mode) => !offlineDisabledModes.includes(mode),
       );
       if (fallback) setSelectedMode(fallback);
@@ -107,8 +114,9 @@ export default function HomeScreen() {
       capital: { ...prev.capital, level: regionCapitalLevel },
       outline: { ...prev.outline, level: regionOutlineLevel },
       map: { ...prev.map, level: regionMapLevel },
+      monument: { ...prev.monument, level: regionMonumentLevel },
     }));
-  }, [region, regionFlagLevel, regionCapitalLevel, regionOutlineLevel, regionMapLevel]);
+  }, [region, regionFlagLevel, regionCapitalLevel, regionOutlineLevel, regionMapLevel, regionMonumentLevel]);
 
   const current = modeState[selectedMode];
   const maxUnlocked = unlockedByMode[selectedMode];
@@ -124,6 +132,8 @@ export default function HomeScreen() {
         return getOutlineEndlessBest(region);
       case 'map':
         return getMapEndlessBest(region);
+      case 'monument':
+        return getMonumentEndlessBest(region);
     }
   })();
 
@@ -159,6 +169,12 @@ export default function HomeScreen() {
         startGame('map', {
           mapLevel: playMode === 'level' ? level : undefined,
           mapPlayMode: playMode,
+        });
+        break;
+      case 'monument':
+        startGame('monument', {
+          monumentLevel: playMode === 'level' ? level : undefined,
+          monumentPlayMode: playMode,
         });
         break;
     }
@@ -208,10 +224,12 @@ export default function HomeScreen() {
             capitalLevels={capitalLevels}
             outlineLevels={outlineLevels}
             mapLevels={mapLevels}
+            monumentLevels={monumentLevels}
             flagEndless={endlessBestByRegion}
             capitalEndless={capitalEndlessBestByRegion}
             outlineEndless={outlineEndlessBestByRegion}
             mapEndless={mapEndlessBestByRegion}
+            monumentEndless={monumentEndlessBestByRegion}
           />
 
           {isChecked && !isOnline && <NetworkBanner />}
@@ -245,6 +263,7 @@ export default function HomeScreen() {
               capitalLevels={capitalLevels}
               outlineLevels={outlineLevels}
               mapLevels={mapLevels}
+              monumentLevels={monumentLevels}
             />
           </HomePanel>
 

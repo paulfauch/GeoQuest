@@ -4,6 +4,7 @@ import {
   createDefaultEndlessBest,
   createDefaultFlagLevels,
   createDefaultMapLevels,
+  createDefaultMonumentLevels,
   createDefaultOutlineLevels,
 } from '@/types/regionProgress';
 import { useProgressStore } from '@/store/progressStore';
@@ -19,6 +20,8 @@ const STORAGE_KEYS = [
   'geoquest-outline-endless-best-by-region',
   'geoquest-map-levels',
   'geoquest-map-endless-best-by-region',
+  'geoquest-monument-levels',
+  'geoquest-monument-endless-best-by-region',
   'geoquest-profile-stats',
   'geoquest-locale',
   'geoquest-flag-level',
@@ -35,6 +38,8 @@ export async function clearAllLocalData(): Promise<void> {
     outlineLevels: createDefaultOutlineLevels(),
     mapLevels: createDefaultMapLevels(),
     mapEndlessBestByRegion: createDefaultEndlessBest(),
+    monumentLevels: createDefaultMonumentLevels(),
+    monumentEndlessBestByRegion: createDefaultEndlessBest(),
   });
 
   useProfileStatsStore.setState({

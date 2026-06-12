@@ -11,7 +11,7 @@ export const SUPPORT_EMAIL =
 export const APP_VERSION = Constants.expoConfig?.version ?? '1.0.0';
 
 /** Modes that load images from external CDNs (flagcdn.com, GitHub mapsicon). */
-export const NETWORK_REQUIRED_MODES = ['flag', 'outline'] as const;
+export const NETWORK_REQUIRED_MODES = ['flag', 'outline', 'monument'] as const;
 
 export function modeRequiresNetwork(mode: string): boolean {
   return (NETWORK_REQUIRED_MODES as readonly string[]).includes(mode);

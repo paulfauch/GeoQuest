@@ -1,31 +1,42 @@
-import { useCallback, useImperativeHandle, useMemo, forwardRef } from 'react';
+import {
+  useCallback,
+  useEffect,
+  useImperativeHandle,
+  useMemo,
+  useState,
+  forwardRef,
+} from 'react';
 import { LayoutChangeEvent, StyleSheet, View } from 'react-native';
-import Svg, { Path, Rect } from 'react-native-svg';
+import Svg, { Defs, LinearGradient, Path, Rect, Stop } from 'react-native-svg';
 import { Gesture, GestureDetector } from 'react-native-gesture-handler';
-import Animated, {
-  useAnimatedStyle,
+import {
+  runOnJS,
+  useAnimatedReaction,
   useSharedValue,
   withTiming,
 } from 'react-native-reanimated';
-import worldMap from '@svg-maps/world';
+import type { RegionFilter } from '@/types/country';
+import { getMapLocationsForRegion } from '@/data/regionMapData';
+import { getRegionViewBox, REGION_MAX_SCALE } from '@/data/regionMapConfig';
+import {
+  MAP_HEIGHT,
+  MAP_WIDTH,
+  panViewPort,
+  parseViewBox,
+  viewBoxToString,
+  zoomViewPortAt,
+  type ViewPort,
+} from '@/engine/mapProjection';
 import { colors } from '@/constants/theme';
 
-interface MapLocation {
-  id: string;
-  name: string;
-  path: string;
-}
-
-const MAP = worldMap;
-const VIEW_BOX = MAP.viewBox;
-const MIN_SCALE = 1;
-const MAX_SCALE = 5;
+const RESET_DURATION_MS = 280;
 
 export interface WorldMapHandle {
   resetView: () => void;
 }
 
 interface WorldMapProps {
+  region: RegionFilter;
   selectedIso?: string | null;
   selectedCorrect?: boolean;
   highlightIso?: string | null;
@@ -33,110 +44,283 @@ interface WorldMapProps {
   onCountryPress: (iso2: string) => void;
 }
 
-function countryFill(
+interface CountryStyle {
+  fill: string;
+  stroke: string;
+  strokeWidth: number;
+}
+
+function countryStyle(
   id: string,
   selectedIso: string | null | undefined,
   selectedCorrect: boolean | undefined,
   highlightIso: string | null | undefined,
-): string {
+): CountryStyle {
   const iso = id.toUpperCase();
   if (selectedIso === iso) {
-    return selectedCorrect ? colors.success : colors.error;
+    return selectedCorrect
+      ? { fill: colors.success, stroke: colors.white, strokeWidth: 2.4 }
+      : { fill: colors.mapWrong, stroke: colors.mapWrongStroke, strokeWidth: 2.2 };
   }
-  if (highlightIso === iso) return colors.primary;
-  return colors.mapLand;
+  if (highlightIso === iso) {
+    return { fill: colors.mapReveal, stroke: colors.mapRevealStroke, strokeWidth: 2.2 };
+  }
+  return {
+    fill: colors.mapLand,
+    stroke: colors.mapCoast,
+    strokeWidth: 0.7,
+  };
+}
+
+function applyViewPort(
+  vp: ViewPort,
+  target: {
+    x: { value: number };
+    y: { value: number };
+    w: { value: number };
+    h: { value: number };
+  },
+) {
+  'worklet';
+  target.x.value = vp.x;
+  target.y.value = vp.y;
+  target.w.value = vp.width;
+  target.h.value = vp.height;
 }
 
 export const WorldMap = forwardRef<WorldMapHandle, WorldMapProps>(function WorldMap(
-  { selectedIso, selectedCorrect, highlightIso, disabled, onCountryPress },
+  {
+    region,
+    selectedIso,
+    selectedCorrect,
+    highlightIso,
+    disabled = false,
+    onCountryPress,
+  },
   ref,
 ) {
-  const scale = useSharedValue(1);
-  const savedScale = useSharedValue(1);
-  const translateX = useSharedValue(0);
-  const translateY = useSharedValue(0);
-  const savedTranslateX = useSharedValue(0);
-  const savedTranslateY = useSharedValue(0);
-  const layoutWidth = useSharedValue(0);
-  const layoutHeight = useSharedValue(0);
+  const baseVp = useMemo(() => parseViewBox(getRegionViewBox(region)), [region]);
+  const maxScale = REGION_MAX_SCALE[region];
+
+  const [viewBox, setViewBox] = useState(() => viewBoxToString(baseVp));
+
+  const layoutW = useSharedValue(1);
+  const layoutH = useSharedValue(1);
+  const vpX = useSharedValue(baseVp.x);
+  const vpY = useSharedValue(baseVp.y);
+  const vpW = useSharedValue(baseVp.width);
+  const vpH = useSharedValue(baseVp.height);
+  const baseX = useSharedValue(baseVp.x);
+  const baseY = useSharedValue(baseVp.y);
+  const baseW = useSharedValue(baseVp.width);
+  const baseH = useSharedValue(baseVp.height);
+  const maxScaleSv = useSharedValue(maxScale);
+  const pinchStartX = useSharedValue(0);
+  const pinchStartY = useSharedValue(0);
+  const pinchStartW = useSharedValue(0);
+  const pinchStartH = useSharedValue(0);
+
+  const publishViewBox = useCallback((x: number, y: number, w: number, h: number) => {
+    setViewBox(`${x} ${y} ${w} ${h}`);
+  }, []);
+
+  useAnimatedReaction(
+    () => ({
+      x: vpX.value,
+      y: vpY.value,
+      w: vpW.value,
+      h: vpH.value,
+    }),
+    (current, previous) => {
+      if (
+        previous &&
+        current.x === previous.x &&
+        current.y === previous.y &&
+        current.w === previous.w &&
+        current.h === previous.h
+      ) {
+        return;
+      }
+      runOnJS(publishViewBox)(current.x, current.y, current.w, current.h);
+    },
+    [publishViewBox],
+  );
+
+  const snapToBase = useCallback(() => {
+    vpX.value = baseVp.x;
+    vpY.value = baseVp.y;
+    vpW.value = baseVp.width;
+    vpH.value = baseVp.height;
+    setViewBox(viewBoxToString(baseVp));
+  }, [baseVp, vpH, vpW, vpX, vpY]);
 
   const resetView = useCallback(() => {
-    scale.value = withTiming(1, { duration: 300 });
-    savedScale.value = 1;
-    translateX.value = withTiming(0, { duration: 300 });
-    translateY.value = withTiming(0, { duration: 300 });
-    savedTranslateX.value = 0;
-    savedTranslateY.value = 0;
-  }, [scale, savedScale, translateX, translateY, savedTranslateX, savedTranslateY]);
+    vpX.value = withTiming(baseX.value, { duration: RESET_DURATION_MS });
+    vpY.value = withTiming(baseY.value, { duration: RESET_DURATION_MS });
+    vpW.value = withTiming(baseW.value, { duration: RESET_DURATION_MS });
+    vpH.value = withTiming(baseH.value, { duration: RESET_DURATION_MS });
+  }, [baseH, baseW, baseX, baseY, vpH, vpW, vpX, vpY]);
 
   useImperativeHandle(ref, () => ({ resetView }), [resetView]);
 
-  const onLayout = useCallback(
-    (event: LayoutChangeEvent) => {
-      layoutWidth.value = event.nativeEvent.layout.width;
-      layoutHeight.value = event.nativeEvent.layout.height;
-    },
-    [layoutHeight, layoutWidth],
-  );
+  useEffect(() => {
+    baseX.value = baseVp.x;
+    baseY.value = baseVp.y;
+    baseW.value = baseVp.width;
+    baseH.value = baseVp.height;
+    maxScaleSv.value = maxScale;
+    snapToBase();
+  }, [baseH, baseVp, baseW, baseX, baseY, maxScale, maxScaleSv, snapToBase]);
 
-  const pinch = Gesture.Pinch()
-    .enabled(!disabled)
-    .onUpdate((event) => {
-      scale.value = Math.min(MAX_SCALE, Math.max(MIN_SCALE, savedScale.value * event.scale));
-    })
-    .onEnd(() => {
-      savedScale.value = scale.value;
-    });
+  const gesture = useMemo(() => {
+    const pinch = Gesture.Pinch()
+      .enabled(!disabled)
+      .onStart(() => {
+        'worklet';
+        pinchStartX.value = vpX.value;
+        pinchStartY.value = vpY.value;
+        pinchStartW.value = vpW.value;
+        pinchStartH.value = vpH.value;
+      })
+      .onUpdate((event) => {
+        'worklet';
+        const startVp: ViewPort = {
+          x: pinchStartX.value,
+          y: pinchStartY.value,
+          width: pinchStartW.value,
+          height: pinchStartH.value,
+        };
+        const base: ViewPort = {
+          x: baseX.value,
+          y: baseY.value,
+          width: baseW.value,
+          height: baseH.value,
+        };
+        const next = zoomViewPortAt(
+          startVp,
+          event.focalX,
+          event.focalY,
+          layoutW.value,
+          layoutH.value,
+          event.scale,
+          base,
+          maxScaleSv.value,
+        );
+        applyViewPort(next, { x: vpX, y: vpY, w: vpW, h: vpH });
+      });
 
-  const pan = Gesture.Pan()
-    .enabled(!disabled)
-    .minDistance(12)
-    .onUpdate((event) => {
-      translateX.value = savedTranslateX.value + event.translationX;
-      translateY.value = savedTranslateY.value + event.translationY;
-    })
-    .onEnd(() => {
-      savedTranslateX.value = translateX.value;
-      savedTranslateY.value = translateY.value;
-    });
+    const pan = Gesture.Pan()
+      .enabled(!disabled)
+      .minDistance(10)
+      .maxPointers(1)
+      .activeOffsetX([-14, 14])
+      .activeOffsetY([-14, 14])
+      .onStart(() => {
+        'worklet';
+        pinchStartX.value = vpX.value;
+        pinchStartY.value = vpY.value;
+        pinchStartW.value = vpW.value;
+        pinchStartH.value = vpH.value;
+      })
+      .onUpdate((event) => {
+        'worklet';
+        const startVp: ViewPort = {
+          x: pinchStartX.value,
+          y: pinchStartY.value,
+          width: pinchStartW.value,
+          height: pinchStartH.value,
+        };
+        const base: ViewPort = {
+          x: baseX.value,
+          y: baseY.value,
+          width: baseW.value,
+          height: baseH.value,
+        };
+        const next = panViewPort(
+          startVp,
+          event.translationX,
+          event.translationY,
+          layoutW.value,
+          layoutH.value,
+          base,
+          maxScaleSv.value,
+        );
+        applyViewPort(next, { x: vpX, y: vpY, w: vpW, h: vpH });
+      });
 
-  const gesture = Gesture.Simultaneous(pinch, pan);
+    return Gesture.Simultaneous(Gesture.Native(), pinch, pan);
+  }, [
+    baseH,
+    baseW,
+    baseX,
+    baseY,
+    disabled,
+    layoutH,
+    layoutW,
+    maxScaleSv,
+    pinchStartH,
+    pinchStartW,
+    pinchStartX,
+    pinchStartY,
+    vpH,
+    vpW,
+    vpX,
+    vpY,
+  ]);
 
-  const animatedStyle = useAnimatedStyle(() => ({
-    transform: [
-      { translateX: translateX.value },
-      { translateY: translateY.value },
-      { scale: scale.value },
-    ],
-  }));
+  const mapLocations = useMemo(() => getMapLocationsForRegion(region), [region]);
 
   const paths = useMemo(
     () =>
-      (MAP.locations as MapLocation[]).map((location) => {
+      mapLocations.map((location) => {
         const iso = location.id.toUpperCase();
+        const style = countryStyle(iso, selectedIso, selectedCorrect, highlightIso);
         return (
           <Path
             key={location.id}
             d={location.path}
-            fill={countryFill(location.id, selectedIso, selectedCorrect, highlightIso)}
-            stroke={colors.mapBorder}
-            strokeWidth={0.6}
+            fill={style.fill}
+            fillRule="evenodd"
+            stroke={style.stroke}
+            strokeWidth={style.strokeWidth}
+            strokeLinejoin="round"
+            strokeLinecap="round"
             onPress={disabled ? undefined : () => onCountryPress(iso)}
           />
         );
       }),
-    [disabled, highlightIso, onCountryPress, selectedCorrect, selectedIso],
+    [disabled, highlightIso, mapLocations, onCountryPress, selectedCorrect, selectedIso],
+  );
+
+  const onLayout = useCallback(
+    (event: LayoutChangeEvent) => {
+      const { width, height } = event.nativeEvent.layout;
+      layoutW.value = width;
+      layoutH.value = height;
+    },
+    [layoutH, layoutW],
   );
 
   return (
-    <View style={styles.container} onLayout={onLayout}>
+    <View style={styles.container} onLayout={onLayout} collapsable={false}>
       <GestureDetector gesture={gesture}>
-        <Animated.View style={[styles.mapLayer, animatedStyle]}>
-          <Svg viewBox={VIEW_BOX} width="100%" height="100%" preserveAspectRatio="xMidYMid meet">
-            <Rect x="0" y="0" width="1010" height="666" fill={colors.mapOcean} />
+        <View style={styles.mapLayer}>
+          <Svg
+            viewBox={viewBox}
+            width="100%"
+            height="100%"
+            preserveAspectRatio="xMidYMid meet"
+          >
+            <Defs>
+              <LinearGradient id="oceanGradient" x1="0" y1="0" x2="0" y2="1">
+                <Stop offset="0" stopColor={colors.mapOceanLight} stopOpacity="1" />
+                <Stop offset="1" stopColor={colors.mapOcean} stopOpacity="1" />
+              </LinearGradient>
+            </Defs>
+            <Rect x={0} y={0} width={MAP_WIDTH} height={MAP_HEIGHT} fill="url(#oceanGradient)" />
             {paths}
           </Svg>
-        </Animated.View>
+        </View>
       </GestureDetector>
     </View>
   );

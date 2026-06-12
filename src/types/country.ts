@@ -1,6 +1,8 @@
 export type Region = 'Africa' | 'Americas' | 'Asia' | 'Europe' | 'Oceania';
 
-export type GameMode = 'flag' | 'capital' | 'outline' | 'map';
+import type { Monument } from './monument';
+
+export type GameMode = 'flag' | 'capital' | 'outline' | 'map' | 'monument';
 
 export interface Country {
   iso2: string;
@@ -21,6 +23,8 @@ export interface Question {
   prompt: string;
   reversePrompt?: boolean;
   outlineRotation?: number;
+  monument?: Monument;
+  showMonumentName?: boolean;
 }
 
 export type RegionFilter = Region | 'World';
@@ -39,29 +43,36 @@ export const GAME_MODES: { mode: GameMode; title: string; description: string; c
     mode: 'flag',
     title: 'Flag Quiz',
     description: 'Match flags to countries',
-    color: '#3B82F6',
+    color: '#4361EE',
     emoji: '🏳️',
   },
   {
     mode: 'capital',
     title: 'Capital Quiz',
     description: 'Guess the capital city',
-    color: '#8B5CF6',
+    color: '#9B5DE5',
     emoji: '🏛️',
   },
   {
     mode: 'outline',
     title: 'Outline Quiz',
     description: 'Spot the country shape',
-    color: '#10B981',
+    color: '#A2D026',
     emoji: '🗺️',
   },
   {
     mode: 'map',
     title: 'Map Pin',
     description: 'Pin it on the world map',
-    color: '#F59E0B',
+    color: '#E6B325',
     emoji: '📍',
+  },
+  {
+    mode: 'monument',
+    title: 'Monument Quiz',
+    description: 'Guess the country of famous landmarks',
+    color: '#FF7043',
+    emoji: '🏯',
   },
 ];
 

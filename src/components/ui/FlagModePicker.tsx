@@ -138,7 +138,7 @@ export function FlagModePicker({
               )}
               <LevelStat
                 label={t('flagMode.statPassLabel')}
-                value={t('flagMode.statPass', { percent: config.passAccuracy })}
+                value={t('flagMode.statPass', { score: config.passScore })}
               />
             </View>
           </View>

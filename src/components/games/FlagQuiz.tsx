@@ -159,6 +159,7 @@ export function FlagQuiz({ question }: FlagQuizProps) {
       )}
 
       <OptionGrid
+        transparentOptions={!isReverse}
         keys={question.options.map((c) => c.iso2)}
         onSelect={handleSelect}
         disabled={locked || selected !== null || timedOut}
@@ -193,11 +194,8 @@ const styles = StyleSheet.create({
   },
   flagHero: {
     alignItems: 'stretch',
-    backgroundColor: colors.surface,
     borderRadius: radius.lg,
-    padding: spacing.md,
-    borderWidth: 2,
-    borderColor: colors.borderOnSurface,
+    overflow: 'hidden',
   },
   countryName: {
     color: colors.textOnSurface,

@@ -9,6 +9,8 @@ export type OutlineLevelsByRegion = FlagLevelsByRegion;
 export type OutlineEndlessBestByRegion = EndlessBestByRegion;
 export type MapLevelsByRegion = FlagLevelsByRegion;
 export type MapEndlessBestByRegion = EndlessBestByRegion;
+export type MonumentLevelsByRegion = FlagLevelsByRegion;
+export type MonumentEndlessBestByRegion = EndlessBestByRegion;
 
 export function createDefaultFlagLevels(): FlagLevelsByRegion {
   return Object.fromEntries(REGIONS.map((r) => [r, 1])) as FlagLevelsByRegion;
@@ -17,6 +19,7 @@ export function createDefaultFlagLevels(): FlagLevelsByRegion {
 export const createDefaultCapitalLevels = createDefaultFlagLevels;
 export const createDefaultOutlineLevels = createDefaultFlagLevels;
 export const createDefaultMapLevels = createDefaultFlagLevels;
+export const createDefaultMonumentLevels = createDefaultFlagLevels;
 
 export function createDefaultEndlessBest(): EndlessBestByRegion {
   return Object.fromEntries(REGIONS.map((r) => [r, 0])) as EndlessBestByRegion;
@@ -69,7 +72,7 @@ export function totalFlagLevelsAllRegions(): number {
 }
 
 export function totalQuizLevelsAllRegions(): number {
-  return totalFlagLevelsAllRegions() * 4;
+  return totalFlagLevelsAllRegions() * 5;
 }
 
 export function computeLevelsCompleted(flagLevels: FlagLevelsByRegion): number {
@@ -81,11 +84,13 @@ export function computeCombinedLevelsCompleted(
   capitalLevels: CapitalLevelsByRegion,
   outlineLevels?: OutlineLevelsByRegion,
   mapLevels?: MapLevelsByRegion,
+  monumentLevels?: MonumentLevelsByRegion,
 ): number {
   let total =
     computeLevelsCompleted(flagLevels) + computeLevelsCompleted(capitalLevels);
   if (outlineLevels) total += computeLevelsCompleted(outlineLevels);
   if (mapLevels) total += computeLevelsCompleted(mapLevels);
+  if (monumentLevels) total += computeLevelsCompleted(monumentLevels);
   return total;
 }
 

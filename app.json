@@ -7,16 +7,16 @@
     "icon": "./assets/icon.png",
     "scheme": "geoquest",
     "userInterfaceStyle": "dark",
-    "backgroundColor": "#0F766E",
+    "backgroundColor": "#003399",
     "androidNavigationBar": {
-      "backgroundColor": "#0F766E",
+      "backgroundColor": "#003399",
       "barStyle": "light-content"
     },
     "newArchEnabled": true,
     "splash": {
       "image": "./assets/splash.png",
       "resizeMode": "cover",
-      "backgroundColor": "#0a1628"
+      "backgroundColor": "#003399"
     },
     "ios": {
       "supportsTablet": true,
@@ -25,7 +25,7 @@
     "android": {
       "adaptiveIcon": {
         "foregroundImage": "./assets/adaptive-icon.png",
-        "backgroundColor": "#0B1426"
+        "backgroundColor": "#003399"
       },
       "package": "com.paulfauch.geoquest",
       "versionCode": 1
@@ -40,7 +40,7 @@
       [
         "expo-navigation-bar",
         {
-          "backgroundColor": "#0F766E",
+          "backgroundColor": "#003399",
           "barStyle": "light"
         }
       ],
@@ -55,7 +55,7 @@
       "privacyPolicyUrl": "https://paulfauch.github.io/GeoQuest/docs/privacy-policy.html",
       "supportEmail": "midhal59@gmail.com",
       "expo-navigation-bar": {
-        "backgroundColor": "#0F766E",
+        "backgroundColor": "#003399",
         "barStyle": "light"
       },
       "eas": {

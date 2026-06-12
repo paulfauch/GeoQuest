@@ -10,6 +10,7 @@ import type {
   EndlessBestByRegion,
   FlagLevelsByRegion,
   MapLevelsByRegion,
+  MonumentLevelsByRegion,
   OutlineLevelsByRegion,
 } from '@/types/regionProgress';
 import {
@@ -30,36 +31,40 @@ interface GlobalProgressCardProps {
   capitalLevels: CapitalLevelsByRegion;
   outlineLevels: OutlineLevelsByRegion;
   mapLevels: MapLevelsByRegion;
+  monumentLevels: MonumentLevelsByRegion;
   flagEndless: EndlessBestByRegion;
   capitalEndless: EndlessBestByRegion;
   outlineEndless: EndlessBestByRegion;
   mapEndless: EndlessBestByRegion;
+  monumentEndless: EndlessBestByRegion;
 }
 
 const LEVELS_BY_MODE: Record<
   GameMode,
   keyof Pick<
     GlobalProgressCardProps,
-    'flagLevels' | 'capitalLevels' | 'outlineLevels' | 'mapLevels'
+    'flagLevels' | 'capitalLevels' | 'outlineLevels' | 'mapLevels' | 'monumentLevels'
   >
 > = {
   flag: 'flagLevels',
   capital: 'capitalLevels',
   outline: 'outlineLevels',
   map: 'mapLevels',
+  monument: 'monumentLevels',
 };
 
 const ENDLESS_BY_MODE: Record<
   GameMode,
   keyof Pick<
     GlobalProgressCardProps,
-    'flagEndless' | 'capitalEndless' | 'outlineEndless' | 'mapEndless'
+    'flagEndless' | 'capitalEndless' | 'outlineEndless' | 'mapEndless' | 'monumentEndless'
   >
 > = {
   flag: 'flagEndless',
   capital: 'capitalEndless',
   outline: 'outlineEndless',
   map: 'mapEndless',
+  monument: 'monumentEndless',
 };
 
 const REGION_EMOJI: Record<RegionFilter, string> = {
@@ -115,10 +120,12 @@ export function GlobalProgressCard({
   capitalLevels,
   outlineLevels,
   mapLevels,
+  monumentLevels,
   flagEndless,
   capitalEndless,
   outlineEndless,
   mapEndless,
+  monumentEndless,
 }: GlobalProgressCardProps) {
   const { t } = useTranslation();
   const regionName = useRegionName();
@@ -139,10 +146,12 @@ export function GlobalProgressCard({
     capitalLevels,
     outlineLevels,
     mapLevels,
+    monumentLevels,
     flagEndless,
     capitalEndless,
     outlineEndless,
     mapEndless,
+    monumentEndless,
   };
 
   const totalCompleted = computeCombinedLevelsCompleted(
@@ -150,11 +159,12 @@ export function GlobalProgressCard({
     capitalLevels,
     outlineLevels,
     mapLevels,
+    monumentLevels,
   );
   const totalLevels = totalQuizLevelsAllRegions();
   const globalPercent = totalLevels > 0 ? Math.round((totalCompleted / totalLevels) * 100) : 0;
 
-  const perRegionTotal = totalFlagLevelsPerRegion() * 4;
+  const perRegionTotal = totalFlagLevelsPerRegion() * 5;
   const regionCompleted = QUIZ_MODES.reduce((sum, meta) => {
     const levels = props[LEVELS_BY_MODE[meta.mode]];
     return sum + completedLevelsForRegion(levels[viewRegion]);
@@ -164,7 +174,6 @@ export function GlobalProgressCard({
 
   return (
     <View style={styles.cardOuter}>
-      <View style={styles.cardEdge} />
       <View style={styles.card}>
       <View style={styles.accentStripe} />
 
@@ -183,7 +192,7 @@ export function GlobalProgressCard({
           </View>
         </View>
 
-        <ProgressBar percent={globalPercent} color={colors.accent} height={10} />
+        <ProgressBar percent={globalPercent} color={colors.primary} height={10} />
 
         <Pressable
           style={styles.toggleRow}
@@ -287,22 +296,9 @@ export function GlobalProgressCard({
   );
 }
 
-const CARD_DEPTH = 5;
-
 const styles = StyleSheet.create({
   cardOuter: {
     position: 'relative',
-    marginBottom: CARD_DEPTH,
-  },
-  cardEdge: {
-    position: 'absolute',
-    left: stroke.thin,
-    right: stroke.thin,
-    bottom: 0,
-    height: CARD_DEPTH,
-    backgroundColor: colors.panelBorder,
-    borderBottomLeftRadius: radius.lg,
-    borderBottomRightRadius: radius.lg,
   },
   card: {
     borderRadius: radius.lg,
@@ -310,7 +306,6 @@ const styles = StyleSheet.create({
     borderWidth: stroke.medium,
     borderColor: colors.panelBorder,
     backgroundColor: colors.panel,
-    marginBottom: CARD_DEPTH,
   },
   accentStripe: {
     height: 5,

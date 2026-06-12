@@ -27,6 +27,7 @@ interface RegionFilterBarProps {
   capitalLevels?: FlagLevelsByRegion;
   outlineLevels?: FlagLevelsByRegion;
   mapLevels?: FlagLevelsByRegion;
+  monumentLevels?: FlagLevelsByRegion;
 }
 
 function getUnlockedForMode(
@@ -36,6 +37,7 @@ function getUnlockedForMode(
   capitalLevels?: FlagLevelsByRegion,
   outlineLevels?: FlagLevelsByRegion,
   mapLevels?: FlagLevelsByRegion,
+  monumentLevels?: FlagLevelsByRegion,
 ): number | undefined {
   switch (mode) {
     case 'flag':
@@ -46,6 +48,8 @@ function getUnlockedForMode(
       return outlineLevels?.[region];
     case 'map':
       return mapLevels?.[region];
+    case 'monument':
+      return monumentLevels?.[region];
     default:
       return undefined;
   }
@@ -59,6 +63,7 @@ export function RegionFilterBar({
   capitalLevels,
   outlineLevels,
   mapLevels,
+  monumentLevels,
 }: RegionFilterBarProps) {
   const { t } = useTranslation();
   const regionName = useRegionName();
@@ -75,6 +80,7 @@ export function RegionFilterBar({
           capitalLevels,
           outlineLevels,
           mapLevels,
+          monumentLevels,
         );
         const done = unlocked != null ? completedLevelsForRegion(unlocked) : 0;
 

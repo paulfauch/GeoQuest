@@ -56,7 +56,7 @@ const styles = StyleSheet.create({
     width: 22,
     height: 22,
     borderRadius: radius.full,
-    backgroundColor: colors.accentBlue,
+    backgroundColor: colors.accent,
     alignItems: 'center',
     justifyContent: 'center',
   },

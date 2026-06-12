@@ -47,7 +47,7 @@ export function FlagImage({ uri, iso2, height = 80 }: FlagImageProps) {
           key={`${iso2}-${retryCount}`}
           source={{ uri: sourceUri }}
           style={styles.image}
-          contentFit="cover"
+          contentFit="contain"
           cachePolicy="memory-disk"
           recyclingKey={`${iso2}-${retryCount}`}
           transition={null}
@@ -65,7 +65,7 @@ const styles = StyleSheet.create({
     alignSelf: 'stretch',
     borderRadius: radius.sm,
     overflow: 'hidden',
-    backgroundColor: colors.surfaceSoft,
+    backgroundColor: 'transparent',
   },
   image: {
     width: '100%',

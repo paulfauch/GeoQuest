@@ -3,6 +3,7 @@ import {
   createDefaultCapitalLevels,
   createDefaultEndlessBest,
   createDefaultFlagLevels,
+  createDefaultMonumentLevels,
 } from '@/types/regionProgress';
 
 describe('cloudSync merge', () => {
@@ -16,6 +17,8 @@ describe('cloudSync merge', () => {
       outlineEndlessBestByRegion: createDefaultEndlessBest(),
       mapLevels: createDefaultFlagLevels(),
       mapEndlessBestByRegion: createDefaultEndlessBest(),
+      monumentLevels: createDefaultMonumentLevels(),
+      monumentEndlessBestByRegion: createDefaultEndlessBest(),
     };
     local.flagLevels.Europe = 3;
     local.endlessBestByRegion.Africa = 120;

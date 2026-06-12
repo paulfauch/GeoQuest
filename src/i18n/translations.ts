@@ -40,7 +40,7 @@ const en = {
   'home.regionSummary': '{{region}} total',
   'home.showProgressDetails': 'Show details',
   'home.hideProgressDetails': 'Hide details',
-  'home.networkRequired': 'Internet connection required for Flag and Outline quiz modes.',
+  'home.networkRequired': 'Internet connection required for Flag, Outline, and Monument quiz modes.',
   'home.modeOfflineUnavailable': 'This mode requires an internet connection.',
 
   'about.title': 'About & Legal',
@@ -65,6 +65,7 @@ const en = {
   'profile.capitalProgress': 'Capital Progress by Region',
   'profile.outlineProgress': 'Outline Progress by Region',
   'profile.mapProgress': 'Map Pin Progress by Region',
+  'profile.monumentProgress': 'Monument Progress by Region',
   'profile.endlessBest': 'Endless best',
   'profile.language': 'Language',
   'profile.languageHint': 'Choose your preferred language',
@@ -111,17 +112,21 @@ const en = {
   'results.levelUp': 'Level Up!',
   'results.runOver': 'Run Over!',
   'results.levelDone': '{{region}} · Level {{level}} Done!',
+  'results.levelFailed': '{{region}} · Level {{level}} not passed',
+  'results.levelFailedMessage':
+    'You need {{required}} pts to pass. You scored {{score}} pts. Give it another try!',
+  'results.retryLevel': 'Retry {{region}} Level {{level}}',
   'results.greatRun': 'Great Run!',
   'results.newEndlessBest':
     'New high score for {{region}}! {{score}} pts before {{maxFails}} misses.',
   'results.endlessOver':
     '{{maxFails}} misses — run over. Score: {{score}} pts · {{region}} best: {{best}} pts.',
   'results.unlockedLevel': 'You unlocked Level {{level}} for {{region}}!',
-  'results.needAccuracy':
-    'Need {{required}}% to advance {{region}}. You got {{accuracy}}%. Try again!',
+  'results.needScore':
+    'Need {{required}} pts to advance. You scored {{score}} pts. Try again!',
   'results.upNext': '🔓 Up next: {{region}} Level {{level}}',
   'results.upNextDetail':
-    '{{rounds}} questions · {{tier}} · {{pass}}% to pass{{reverse}}',
+    '{{rounds}} questions · {{tier}} · {{pass}} pts to pass{{reverse}}',
   'results.reverseMode': ' · Flag → country mode',
   'results.playLevel': 'Play {{region}} Level {{level}}',
   'results.playEndlessAgain': '♾️ {{region}} Endless Again',
@@ -139,7 +144,7 @@ const en = {
   'flagMode.statTimeLabel': 'Timer',
   'flagMode.statTime': '{{sec}} sec/question',
   'flagMode.statPassLabel': 'To pass',
-  'flagMode.statPass': '{{percent}}% accuracy',
+  'flagMode.statPass': '{{score}} pts',
   'flagMode.endlessTitle': 'Endless — {{region}}',
   'flagMode.endlessDesc':
     '{{maxFails}} wrong answers end the run. Difficulty increases as you go.',
@@ -147,9 +152,9 @@ const en = {
     '{{maxFails}} wrong answers end the run. From {{time}}s per question. Difficulty ramps up.',
   'flagMode.chooseLevel': 'Choose your level',
   'flagMode.summaryLevel':
-    '{{rounds}} questions · {{options}} choices · {{pass}}% to pass · {{tier}}',
+    '{{rounds}} questions · {{options}} choices · {{pass}} pts to pass · {{tier}}',
   'flagMode.summaryLevelTimed':
-    '{{rounds}} questions · {{options}} choices · {{time}}s · {{pass}}% to pass · {{tier}}',
+    '{{rounds}} questions · {{options}} choices · {{time}}s · {{pass}} pts to pass · {{tier}}',
   'flagMode.summaryEndless':
     '{{region}} endless · {{maxFails}} misses ends the run · from {{time}}s · difficulty ramps · wrong = 0 pts',
   'flagMode.summaryEndlessNoTimer':
@@ -176,6 +181,8 @@ const en = {
   'game.outline.desc': 'Spot the country shape',
   'game.map.title': 'Map Pin',
   'game.map.desc': 'Pin it on the world map',
+  'game.monument.title': 'Monument Quiz',
+  'game.monument.desc': 'Guess the country of famous landmarks',
 
   'quiz.timer': '⏱️ {{time}}s · answer fast for bonus pts!',
   'quiz.questionEndless': 'Question {{current}} · Endless ♾️',
@@ -191,16 +198,19 @@ const en = {
   'feedback.gameOver': 'Game over! It was {{answer}}',
   'feedback.timeoutWrong': "Time's up! It was {{answer}} · 0 pts",
   'feedback.timeoutGameOver': "Time's up! Game over · {{maxFails}} misses",
+  'feedback.wrongMonument': "It's {{monument}}, in {{country}} · 0 pts",
 
   'home.capitalQuiz': 'Capital Quiz',
   'home.outlineQuiz': 'Outline Quiz',
   'home.mapQuiz': 'Map Pin',
+  'home.monumentQuiz': 'Monument Quiz',
 
   'prompt.flag': 'Which flag belongs to {{country}}?',
   'prompt.flagReverse': 'Which country does this flag belong to?',
   'prompt.capital': 'What is the capital of {{country}}?',
   'prompt.outline': 'Which country is this?',
   'prompt.map': 'Tap {{country}} on the map',
+  'prompt.monument': 'Which country is this monument in?',
 
   'map.hint': 'Pinch to zoom, then tap the country',
   'map.yourTap': 'Your tap',
@@ -313,17 +323,21 @@ const fr: Record<TranslationKey, string> = {
   'results.levelUp': 'Niveau supérieur !',
   'results.runOver': 'Partie terminée !',
   'results.levelDone': '{{region}} · Niveau {{level}} terminé !',
+  'results.levelFailed': '{{region}} · Niveau {{level}} raté',
+  'results.levelFailedMessage':
+    'Il faut {{required}} pts pour réussir. Vous avez {{score}} pts. Recommencez !',
+  'results.retryLevel': 'Recommencer {{region}} Niveau {{level}}',
   'results.greatRun': 'Belle partie !',
   'results.newEndlessBest':
     'Nouveau record pour {{region}} ! {{score}} pts avant {{maxFails}} erreurs.',
   'results.endlessOver':
     '{{maxFails}} erreurs — fin de partie. Score : {{score}} pts · Record {{region}} : {{best}} pts.',
   'results.unlockedLevel': 'Vous avez débloqué le niveau {{level}} pour {{region}} !',
-  'results.needAccuracy':
-    'Il faut {{required}}% pour avancer en {{region}}. Vous avez {{accuracy}}%. Réessayez !',
+  'results.needScore':
+    'Il faut {{required}} pts pour avancer. Vous avez {{score}} pts. Réessayez !',
   'results.upNext': '🔓 Suivant : {{region}} Niveau {{level}}',
   'results.upNextDetail':
-    '{{rounds}} questions · {{tier}} · {{pass}}% pour réussir{{reverse}}',
+    '{{rounds}} questions · {{tier}} · {{pass}} pts pour réussir{{reverse}}',
   'results.reverseMode': ' · Drapeau → pays',
   'results.playLevel': 'Jouer {{region}} Niveau {{level}}',
   'results.playEndlessAgain': '♾️ {{region}} Infini à nouveau',
@@ -341,7 +355,7 @@ const fr: Record<TranslationKey, string> = {
   'flagMode.statTimeLabel': 'Chrono',
   'flagMode.statTime': '{{sec}} sec/question',
   'flagMode.statPassLabel': 'Pour réussir',
-  'flagMode.statPass': '{{percent}}% de précision',
+  'flagMode.statPass': '{{score}} pts',
   'flagMode.endlessTitle': 'Infini — {{region}}',
   'flagMode.endlessDesc':
     '{{maxFails}} erreurs max. La difficulté augmente au fil du jeu.',
@@ -349,9 +363,9 @@ const fr: Record<TranslationKey, string> = {
     '{{maxFails}} erreurs max. À partir de {{time}}s par question. Difficulté progressive.',
   'flagMode.chooseLevel': 'Choisissez votre niveau',
   'flagMode.summaryLevel':
-    '{{rounds}} questions · {{options}} choix · {{pass}}% pour réussir · {{tier}}',
+    '{{rounds}} questions · {{options}} choix · {{pass}} pts pour réussir · {{tier}}',
   'flagMode.summaryLevelTimed':
-    '{{rounds}} questions · {{options}} choix · {{time}}s · {{pass}}% pour réussir · {{tier}}',
+    '{{rounds}} questions · {{options}} choix · {{time}}s · {{pass}} pts pour réussir · {{tier}}',
   'flagMode.summaryEndless':
     '{{region}} infini · {{maxFails}} erreurs max · dès {{time}}s · difficulté progressive',
   'flagMode.summaryEndlessNoTimer':
@@ -378,6 +392,8 @@ const fr: Record<TranslationKey, string> = {
   'game.outline.desc': 'Reconnaissez la forme du pays',
   'game.map.title': 'Épingle Carte',
   'game.map.desc': 'Placez le pays sur la carte',
+  'game.monument.title': 'Quiz Monuments',
+  'game.monument.desc': 'Retrouvez le pays du monument',
 
   'quiz.timer': '⏱️ {{time}}s · répondez vite pour un bonus !',
   'quiz.questionEndless': 'Question {{current}} · Infini ♾️',
@@ -393,20 +409,24 @@ const fr: Record<TranslationKey, string> = {
   'feedback.gameOver': 'Partie terminée ! C\'était {{answer}}',
   'feedback.timeoutWrong': 'Temps écoulé ! C\'était {{answer}} · 0 pts',
   'feedback.timeoutGameOver': 'Temps écoulé ! Partie terminée · {{maxFails}} erreurs',
+  'feedback.wrongMonument': "C'est {{monument}}, en {{country}} · 0 pts",
 
   'home.capitalQuiz': 'Quiz Capitales',
   'home.outlineQuiz': 'Quiz Silhouettes',
   'home.mapQuiz': 'Épingle Carte',
+  'home.monumentQuiz': 'Quiz Monuments',
 
   'profile.capitalProgress': 'Progression capitales par région',
   'profile.outlineProgress': 'Progression silhouettes par région',
   'profile.mapProgress': 'Progression épingle carte par région',
+  'profile.monumentProgress': 'Progression monuments par région',
 
   'prompt.flag': 'Quel drapeau appartient à {{country}} ?',
   'prompt.flagReverse': 'À quel pays appartient ce drapeau ?',
   'prompt.capital': 'Quelle est la capitale de {{country}} ?',
   'prompt.outline': 'Quel pays est-ce ?',
   'prompt.map': 'Touchez {{country}} sur la carte',
+  'prompt.monument': 'Dans quel pays se trouve ce monument ?',
 
   'map.hint': 'Pincez pour zoomer, puis touchez le pays',
   'map.yourTap': 'Votre touche',
@@ -519,17 +539,21 @@ const de: Record<TranslationKey, string> = {
   'results.levelUp': 'Level Up!',
   'results.runOver': 'Lauf beendet!',
   'results.levelDone': '{{region}} · Level {{level}} geschafft!',
+  'results.levelFailed': '{{region}} · Level {{level}} nicht bestanden',
+  'results.levelFailedMessage':
+    'Du brauchst {{required}} Pkt. zum Bestehen. Du hast {{score}} Pkt. erreicht. Versuch es nochmal!',
+  'results.retryLevel': '{{region}} Level {{level}} wiederholen',
   'results.greatRun': 'Tolle Runde!',
   'results.newEndlessBest':
     'Neuer Rekord für {{region}}! {{score}} Pkt. vor {{maxFails}} Fehlern.',
   'results.endlessOver':
     '{{maxFails}} Fehler — Lauf vorbei. Score: {{score}} Pkt. · {{region}}-Rekord: {{best}} Pkt.',
   'results.unlockedLevel': 'Du hast Level {{level}} für {{region}} freigeschaltet!',
-  'results.needAccuracy':
-    'Du brauchst {{required}}% für {{region}}. Du hast {{accuracy}}%. Nochmal!',
+  'results.needScore':
+    'Du brauchst {{required}} Pkt. zum Weitermachen. Du hast {{score}} Pkt. Nochmal!',
   'results.upNext': '🔓 Als Nächstes: {{region}} Level {{level}}',
   'results.upNextDetail':
-    '{{rounds}} Fragen · {{tier}} · {{pass}}% zum Bestehen{{reverse}}',
+    '{{rounds}} Fragen · {{tier}} · {{pass}} Pkt. zum Bestehen{{reverse}}',
   'results.reverseMode': ' · Flagge → Land',
   'results.playLevel': '{{region}} Level {{level}} spielen',
   'results.playEndlessAgain': '♾️ {{region}} Endlos nochmal',
@@ -547,7 +571,7 @@ const de: Record<TranslationKey, string> = {
   'flagMode.statTimeLabel': 'Timer',
   'flagMode.statTime': '{{sec}} Sek./Frage',
   'flagMode.statPassLabel': 'Bestehen',
-  'flagMode.statPass': '{{percent}}% Genauigkeit',
+  'flagMode.statPass': '{{score}} Pkt.',
   'flagMode.endlessTitle': 'Endlos — {{region}}',
   'flagMode.endlessDesc':
     '{{maxFails}} Fehler beenden den Lauf. Schwierigkeit steigt an.',
@@ -555,9 +579,9 @@ const de: Record<TranslationKey, string> = {
     '{{maxFails}} Fehler beenden den Lauf. Ab {{time}}s pro Frage. Steigende Schwierigkeit.',
   'flagMode.chooseLevel': 'Wähle dein Level',
   'flagMode.summaryLevel':
-    '{{rounds}} Fragen · {{options}} Antworten · {{pass}}% zum Bestehen · {{tier}}',
+    '{{rounds}} Fragen · {{options}} Antworten · {{pass}} Pkt. zum Bestehen · {{tier}}',
   'flagMode.summaryLevelTimed':
-    '{{rounds}} Fragen · {{options}} Antworten · {{time}}s · {{pass}}% zum Bestehen · {{tier}}',
+    '{{rounds}} Fragen · {{options}} Antworten · {{time}}s · {{pass}} Pkt. zum Bestehen · {{tier}}',
   'flagMode.summaryEndless':
     '{{region}} endlos · {{maxFails}} Fehler · ab {{time}}s · steigende Schwierigkeit',
   'flagMode.summaryEndlessNoTimer':
@@ -584,6 +608,8 @@ const de: Record<TranslationKey, string> = {
   'game.outline.desc': 'Erkenne die Landesform',
   'game.map.title': 'Karten-Pin',
   'game.map.desc': 'Setze den Pin auf der Karte',
+  'game.monument.title': 'Monumente-Quiz',
+  'game.monument.desc': 'Erkenne das Land des Monuments',
 
   'quiz.timer': '⏱️ {{time}}s · schnell antworten für Bonus!',
   'quiz.questionEndless': 'Frage {{current}} · Endlos ♾️',
@@ -599,20 +625,24 @@ const de: Record<TranslationKey, string> = {
   'feedback.gameOver': 'Spiel vorbei! Es war {{answer}}',
   'feedback.timeoutWrong': 'Zeit abgelaufen! Es war {{answer}} · 0 Pkt.',
   'feedback.timeoutGameOver': 'Zeit abgelaufen! Spiel vorbei · {{maxFails}} Fehler',
+  'feedback.wrongMonument': 'Es ist {{monument}}, in {{country}} · 0 Pkt.',
 
   'home.capitalQuiz': 'Hauptstadt-Quiz',
   'home.outlineQuiz': 'Umriss-Quiz',
   'home.mapQuiz': 'Karten-Pin',
+  'home.monumentQuiz': 'Monumente-Quiz',
 
   'profile.capitalProgress': 'Hauptstadt-Fortschritt pro Region',
   'profile.outlineProgress': 'Umriss-Fortschritt pro Region',
   'profile.mapProgress': 'Karten-Pin-Fortschritt pro Region',
+  'profile.monumentProgress': 'Monumente-Fortschritt pro Region',
 
   'prompt.flag': 'Welche Flagge gehört zu {{country}}?',
   'prompt.flagReverse': 'Zu welchem Land gehört diese Flagge?',
   'prompt.capital': 'Was ist die Hauptstadt von {{country}}?',
   'prompt.outline': 'Welches Land ist das?',
   'prompt.map': 'Tippe {{country}} auf der Karte an',
+  'prompt.monument': 'In welchem Land steht dieses Monument?',
 
   'map.hint': 'Zum Zoomen zusammenziehen, dann das Land antippen',
   'map.yourTap': 'Dein Tipp',
@@ -725,17 +755,21 @@ const es: Record<TranslationKey, string> = {
   'results.levelUp': '¡Subiste de nivel!',
   'results.runOver': '¡Partida terminada!',
   'results.levelDone': '¡{{region}} · Nivel {{level}} completado!',
+  'results.levelFailed': '{{region}} · Nivel {{level}} no superado',
+  'results.levelFailedMessage':
+    'Necesitas {{required}} pts para aprobar. Obtuviste {{score}} pts. ¡Inténtalo de nuevo!',
+  'results.retryLevel': 'Reintentar {{region}} Nivel {{level}}',
   'results.greatRun': '¡Buena partida!',
   'results.newEndlessBest':
     '¡Nuevo récord en {{region}}! {{score}} pts antes de {{maxFails}} fallos.',
   'results.endlessOver':
     '{{maxFails}} fallos — fin de partida. Puntuación: {{score}} pts · Récord {{region}}: {{best}} pts.',
   'results.unlockedLevel': '¡Desbloqueaste el nivel {{level}} en {{region}}!',
-  'results.needAccuracy':
-    'Necesitas {{required}}% para avanzar en {{region}}. Obtuviste {{accuracy}}%. ¡Inténtalo de nuevo!',
+  'results.needScore':
+    'Necesitas {{required}} pts para avanzar. Obtuviste {{score}} pts. ¡Inténtalo de nuevo!',
   'results.upNext': '🔓 Siguiente: {{region}} Nivel {{level}}',
   'results.upNextDetail':
-    '{{rounds}} preguntas · {{tier}} · {{pass}}% para aprobar{{reverse}}',
+    '{{rounds}} preguntas · {{tier}} · {{pass}} pts para aprobar{{reverse}}',
   'results.reverseMode': ' · Bandera → país',
   'results.playLevel': 'Jugar {{region}} Nivel {{level}}',
   'results.playEndlessAgain': '♾️ {{region}} Infinito otra vez',
@@ -753,7 +787,7 @@ const es: Record<TranslationKey, string> = {
   'flagMode.statTimeLabel': 'Tiempo',
   'flagMode.statTime': '{{sec}} seg/pregunta',
   'flagMode.statPassLabel': 'Para aprobar',
-  'flagMode.statPass': '{{percent}}% de precisión',
+  'flagMode.statPass': '{{score}} pts',
   'flagMode.endlessTitle': 'Infinito — {{region}}',
   'flagMode.endlessDesc':
     '{{maxFails}} errores terminan la partida. La dificultad aumenta.',
@@ -761,9 +795,9 @@ const es: Record<TranslationKey, string> = {
     '{{maxFails}} errores terminan la partida. Desde {{time}}s por pregunta.',
   'flagMode.chooseLevel': 'Elige tu nivel',
   'flagMode.summaryLevel':
-    '{{rounds}} preguntas · {{options}} opciones · {{pass}}% para aprobar · {{tier}}',
+    '{{rounds}} preguntas · {{options}} opciones · {{pass}} pts para aprobar · {{tier}}',
   'flagMode.summaryLevelTimed':
-    '{{rounds}} preguntas · {{options}} opciones · {{time}}s · {{pass}}% para aprobar · {{tier}}',
+    '{{rounds}} preguntas · {{options}} opciones · {{time}}s · {{pass}} pts para aprobar · {{tier}}',
   'flagMode.summaryEndless':
     '{{region}} infinito · {{maxFails}} fallos · desde {{time}}s · dificultad creciente',
   'flagMode.summaryEndlessNoTimer':
@@ -790,6 +824,8 @@ const es: Record<TranslationKey, string> = {
   'game.outline.desc': 'Reconoce la forma del país',
   'game.map.title': 'Pin en el Mapa',
   'game.map.desc': 'Marca el país en el mapa',
+  'game.monument.title': 'Quiz de Monumentos',
+  'game.monument.desc': 'Adivina el país del monumento',
 
   'quiz.timer': '⏱️ {{time}}s · ¡responde rápido para bonus!',
   'quiz.questionEndless': 'Pregunta {{current}} · Infinito ♾️',
@@ -805,20 +841,24 @@ const es: Record<TranslationKey, string> = {
   'feedback.gameOver': '¡Fin de partida! Era {{answer}}',
   'feedback.timeoutWrong': '¡Tiempo agotado! Era {{answer}} · 0 pts',
   'feedback.timeoutGameOver': '¡Tiempo agotado! Fin de partida · {{maxFails}} fallos',
+  'feedback.wrongMonument': 'Es {{monument}}, en {{country}} · 0 pts',
 
   'home.capitalQuiz': 'Quiz de Capitales',
   'home.outlineQuiz': 'Quiz de Siluetas',
   'home.mapQuiz': 'Pin en el Mapa',
+  'home.monumentQuiz': 'Quiz de Monumentos',
 
   'profile.capitalProgress': 'Progreso de capitales por región',
   'profile.outlineProgress': 'Progreso de siluetas por región',
   'profile.mapProgress': 'Progreso de pin en el mapa por región',
+  'profile.monumentProgress': 'Progreso de monumentos por región',
 
   'prompt.flag': '¿Qué bandera pertenece a {{country}}?',
   'prompt.flagReverse': '¿A qué país pertenece esta bandera?',
   'prompt.capital': '¿Cuál es la capital de {{country}}?',
   'prompt.outline': '¿Qué país es este?',
   'prompt.map': 'Toca {{country}} en el mapa',
+  'prompt.monument': '¿En qué país está este monumento?',
 
   'map.hint': 'Pellizca para zoom, luego toca el país',
   'map.yourTap': 'Tu toque',

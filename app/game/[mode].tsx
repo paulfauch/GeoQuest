@@ -5,6 +5,7 @@ import { useLocalSearchParams, useRouter } from 'expo-router';
 import { FlagQuiz } from '@/components/games/FlagQuiz';
 import { CapitalQuiz } from '@/components/games/CapitalQuiz';
 import { OutlineQuiz } from '@/components/games/OutlineQuiz';
+import { MonumentQuiz } from '@/components/games/MonumentQuiz';
 import { GameTopBar } from '@/components/ui/GameTopBar';
 import { ScreenBackground } from '@/components/ui/ScreenBackground';
 import { useGameStore } from '@/store/gameStore';
@@ -15,7 +16,7 @@ const MapPinQuiz = lazy(() =>
   import('@/components/games/MapPinQuiz').then((m) => ({ default: m.MapPinQuiz })),
 );
 
-const VALID_MODES: GameMode[] = ['flag', 'capital', 'outline', 'map'];
+const VALID_MODES: GameMode[] = ['flag', 'capital', 'outline', 'map', 'monument'];
 
 export default function GameScreen() {
   const router = useRouter();
@@ -91,6 +92,13 @@ export default function GameScreen() {
           >
             <MapPinQuiz question={question} />
           </Suspense>
+        );
+      case 'monument':
+        return (
+          <MonumentQuiz
+            key={`${currentRound}-${question.monument?.id ?? question.target.iso2}`}
+            question={question}
+          />
         );
       default:
         return null;

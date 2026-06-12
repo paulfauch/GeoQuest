@@ -5,10 +5,13 @@ export interface FlagLevelConfig {
   totalRounds: number;
   minTargetAreaKm2: number;
   minDistractorAreaKm2: number;
+  /** When > 0, targets are filtered by popularity instead of area (beginner levels). */
+  minTargetPopularity: number;
+  minDistractorPopularity: number;
   sameRegionDistractors: boolean;
   similarAreaDistractors: boolean;
   reversePrompt: boolean;
-  passAccuracy: number;
+  passScore: number;
   scoreMultiplier: number;
   label: string;
   optionCount: number;
@@ -19,15 +22,25 @@ export interface FlagLevelConfig {
 /** 10 levels — sampled from the former 20-level curve (every 2nd step). */
 const ROUNDS_BY_LEVEL = [8, 9, 10, 11, 12, 13, 14, 15, 15, 15];
 
-function passAccuracyForLevel(level: number): number {
-  return level >= MAX_FLAG_LEVEL - 1 ? 90 : 80;
+function passScoreForLevel(level: number): number {
+  const lv = Math.max(1, Math.min(level, MAX_FLAG_LEVEL));
+  const idx = lv - 1;
+  const rounds = ROUNDS_BY_LEVEL[idx];
+  const multiplier = Math.round((1 + (lv - 1) * 0.22) * 100) / 100;
+  const baseSum = rounds * 100 + (10 * rounds * (rounds - 1)) / 2;
+  const perfect = Math.round(baseSum * multiplier);
+  return Math.round(perfect * 0.8);
 }
 
 const TARGET_AREA_BY_LEVEL = [
-  2_000_000, 1_000_000, 500_000, 200_000, 50_000, 10_000, 2_000, 500, 100, 0,
+  0, 0, 500_000, 200_000, 50_000, 10_000, 2_000, 500, 100, 0,
 ];
 
-const DISTRACTOR_AREA_BY_LEVEL = [400_000, 200_000, 100_000, 40_000, 10_000, 2_000, 500, 100, 20, 0];
+const DISTRACTOR_AREA_BY_LEVEL = [0, 0, 100_000, 40_000, 10_000, 2_000, 500, 100, 20, 0];
+
+/** Beginner levels pick well-known countries; later levels ramp by area. */
+const TARGET_POPULARITY_BY_LEVEL = [75, 58, 0, 0, 0, 0, 0, 0, 0, 0];
+const DISTRACTOR_POPULARITY_BY_LEVEL = [50, 40, 0, 0, 0, 0, 0, 0, 0, 0];
 
 function tierForLevel(level: number): string {
   if (level <= 2) return 'Beginner';
@@ -64,10 +77,12 @@ export function getFlagLevelConfig(level: number): FlagLevelConfig {
     totalRounds: ROUNDS_BY_LEVEL[idx],
     minTargetAreaKm2: TARGET_AREA_BY_LEVEL[idx],
     minDistractorAreaKm2: DISTRACTOR_AREA_BY_LEVEL[idx],
+    minTargetPopularity: TARGET_POPULARITY_BY_LEVEL[idx],
+    minDistractorPopularity: DISTRACTOR_POPULARITY_BY_LEVEL[idx],
     sameRegionDistractors: lv >= 3,
     similarAreaDistractors: lv >= 2,
     reversePrompt: lv >= 4,
-    passAccuracy: passAccuracyForLevel(lv),
+    passScore: passScoreForLevel(lv),
     scoreMultiplier: Math.round((1 + (lv - 1) * 0.22) * 100) / 100,
     label: tierForLevel(lv),
     optionCount: optionCountForLevel(lv),
@@ -86,7 +101,7 @@ export function getEndlessFlagConfig(correctCount: number): FlagLevelConfig {
     ...base,
     level: 0,
     totalRounds: 0,
-    passAccuracy: 0,
+    passScore: 0,
     label: 'Endless',
     scoreMultiplier: Math.round((base.scoreMultiplier + streakBonus) * 100) / 100,
   };

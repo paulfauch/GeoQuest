@@ -6,6 +6,8 @@ import type {
   FlagLevelsByRegion,
   MapEndlessBestByRegion,
   MapLevelsByRegion,
+  MonumentEndlessBestByRegion,
+  MonumentLevelsByRegion,
   OutlineEndlessBestByRegion,
   OutlineLevelsByRegion,
 } from '@/types/regionProgress';
@@ -20,6 +22,8 @@ export interface CloudProgressData {
   outlineEndlessBestByRegion: OutlineEndlessBestByRegion;
   mapLevels: MapLevelsByRegion;
   mapEndlessBestByRegion: MapEndlessBestByRegion;
+  monumentLevels: MonumentLevelsByRegion;
+  monumentEndlessBestByRegion: MonumentEndlessBestByRegion;
 }
 
 export interface CloudSnapshot {

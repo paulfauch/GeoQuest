@@ -8,6 +8,7 @@ import {
   createDefaultEndlessBest,
   createDefaultFlagLevels,
   createDefaultMapLevels,
+  createDefaultMonumentLevels,
   createDefaultOutlineLevels,
   parseEndlessBest,
   parseFlagLevels,
@@ -17,6 +18,8 @@ import {
   type FlagLevelsByRegion,
   type MapEndlessBestByRegion,
   type MapLevelsByRegion,
+  type MonumentEndlessBestByRegion,
+  type MonumentLevelsByRegion,
   type OutlineEndlessBestByRegion,
   type OutlineLevelsByRegion,
 } from '../types/regionProgress';
@@ -29,6 +32,8 @@ const OUTLINE_LEVELS_KEY = 'geoquest-outline-levels';
 const OUTLINE_ENDLESS_BEST_KEY = 'geoquest-outline-endless-best-by-region';
 const MAP_LEVELS_KEY = 'geoquest-map-levels';
 const MAP_ENDLESS_BEST_KEY = 'geoquest-map-endless-best-by-region';
+const MONUMENT_LEVELS_KEY = 'geoquest-monument-levels';
+const MONUMENT_ENDLESS_BEST_KEY = 'geoquest-monument-endless-best-by-region';
 const LEGACY_LEVEL_KEY = 'geoquest-flag-level';
 const LEGACY_ENDLESS_KEY = 'geoquest-endless-best';
 
@@ -41,6 +46,8 @@ interface ProgressState {
   outlineEndlessBestByRegion: OutlineEndlessBestByRegion;
   mapLevels: MapLevelsByRegion;
   mapEndlessBestByRegion: MapEndlessBestByRegion;
+  monumentLevels: MonumentLevelsByRegion;
+  monumentEndlessBestByRegion: MonumentEndlessBestByRegion;
   hydrated: boolean;
   hydrate: () => Promise<void>;
   getFlagLevel: (region: RegionFilter) => number;
@@ -51,27 +58,35 @@ interface ProgressState {
   getOutlineEndlessBest: (region: RegionFilter) => number;
   getMapLevel: (region: RegionFilter) => number;
   getMapEndlessBest: (region: RegionFilter) => number;
+  getMonumentLevel: (region: RegionFilter) => number;
+  getMonumentEndlessBest: (region: RegionFilter) => number;
   completeFlagLevel: (
     region: RegionFilter,
-    accuracy: number,
+    score: number,
     passThreshold: number,
     playedLevel: number,
   ) => { passed: boolean; leveledUp: boolean };
   completeCapitalLevel: (
     region: RegionFilter,
-    accuracy: number,
+    score: number,
     passThreshold: number,
     playedLevel: number,
   ) => { passed: boolean; leveledUp: boolean };
   completeOutlineLevel: (
     region: RegionFilter,
-    accuracy: number,
+    score: number,
     passThreshold: number,
     playedLevel: number,
   ) => { passed: boolean; leveledUp: boolean };
   completeMapLevel: (
     region: RegionFilter,
-    accuracy: number,
+    score: number,
+    passThreshold: number,
+    playedLevel: number,
+  ) => { passed: boolean; leveledUp: boolean };
+  completeMonumentLevel: (
+    region: RegionFilter,
+    score: number,
     passThreshold: number,
     playedLevel: number,
   ) => { passed: boolean; leveledUp: boolean };
@@ -79,16 +94,17 @@ interface ProgressState {
   updateCapitalEndlessBest: (region: RegionFilter, score: number) => boolean;
   updateOutlineEndlessBest: (region: RegionFilter, score: number) => boolean;
   updateMapEndlessBest: (region: RegionFilter, score: number) => boolean;
+  updateMonumentEndlessBest: (region: RegionFilter, score: number) => boolean;
 }
 
 function completeLevel(
   levels: FlagLevelsByRegion,
   region: RegionFilter,
-  accuracy: number,
+  score: number,
   passThreshold: number,
   playedLevel: number,
 ): { passed: boolean; leveledUp: boolean; nextLevels: FlagLevelsByRegion | null } {
-  const passed = accuracy >= passThreshold;
+  const passed = score >= passThreshold;
   const maxUnlocked = levels[region];
 
   if (!passed || playedLevel < maxUnlocked) {
@@ -123,6 +139,8 @@ export const useProgressStore = create<ProgressState>((set, get) => ({
   outlineEndlessBestByRegion: createDefaultEndlessBest(),
   mapLevels: createDefaultMapLevels(),
   mapEndlessBestByRegion: createDefaultEndlessBest(),
+  monumentLevels: createDefaultMonumentLevels(),
+  monumentEndlessBestByRegion: createDefaultEndlessBest(),
   hydrated: false,
 
   hydrate: async () => {
@@ -136,6 +154,8 @@ export const useProgressStore = create<ProgressState>((set, get) => ({
         storedOutlineBest,
         storedMapLevels,
         storedMapBest,
+        storedMonumentLevels,
+        storedMonumentBest,
         legacyLevel,
         legacyBest,
       ] = await Promise.all([
@@ -147,6 +167,8 @@ export const useProgressStore = create<ProgressState>((set, get) => ({
         AsyncStorage.getItem(OUTLINE_ENDLESS_BEST_KEY),
         AsyncStorage.getItem(MAP_LEVELS_KEY),
         AsyncStorage.getItem(MAP_ENDLESS_BEST_KEY),
+        AsyncStorage.getItem(MONUMENT_LEVELS_KEY),
+        AsyncStorage.getItem(MONUMENT_ENDLESS_BEST_KEY),
         AsyncStorage.getItem(LEGACY_LEVEL_KEY),
         AsyncStorage.getItem(LEGACY_ENDLESS_KEY),
       ]);
@@ -161,6 +183,9 @@ export const useProgressStore = create<ProgressState>((set, get) => ({
         parseEndlessBest(storedOutlineBest) ?? createDefaultEndlessBest();
       let mapLevels = parseFlagLevels(storedMapLevels) ?? createDefaultMapLevels();
       let mapEndlessBestByRegion = parseEndlessBest(storedMapBest) ?? createDefaultEndlessBest();
+      let monumentLevels = parseFlagLevels(storedMonumentLevels) ?? createDefaultMonumentLevels();
+      let monumentEndlessBestByRegion =
+        parseEndlessBest(storedMonumentBest) ?? createDefaultEndlessBest();
 
       if (!storedFlagLevels && legacyLevel) {
         const lv = Math.min(Math.max(1, parseInt(legacyLevel, 10) || 1), MAX_FLAG_LEVEL + 1);
@@ -183,6 +208,8 @@ export const useProgressStore = create<ProgressState>((set, get) => ({
         outlineEndlessBestByRegion,
         mapLevels,
         mapEndlessBestByRegion,
+        monumentLevels,
+        monumentEndlessBestByRegion,
         hydrated: true,
       });
     } catch {
@@ -198,9 +225,11 @@ export const useProgressStore = create<ProgressState>((set, get) => ({
   getOutlineEndlessBest: (region) => get().outlineEndlessBestByRegion[region],
   getMapLevel: (region) => Math.min(get().mapLevels[region], MAX_FLAG_LEVEL + 1),
   getMapEndlessBest: (region) => get().mapEndlessBestByRegion[region],
+  getMonumentLevel: (region) => Math.min(get().monumentLevels[region], MAX_FLAG_LEVEL + 1),
+  getMonumentEndlessBest: (region) => get().monumentEndlessBestByRegion[region],
 
-  completeFlagLevel: (region, accuracy, passThreshold, playedLevel) => {
-    const result = completeLevel(get().flagLevels, region, accuracy, passThreshold, playedLevel);
+  completeFlagLevel: (region, score, passThreshold, playedLevel) => {
+    const result = completeLevel(get().flagLevels, region, score, passThreshold, playedLevel);
     if (result.nextLevels) {
       set({ flagLevels: result.nextLevels });
       AsyncStorage.setItem(FLAG_LEVELS_KEY, JSON.stringify(result.nextLevels));
@@ -209,8 +238,8 @@ export const useProgressStore = create<ProgressState>((set, get) => ({
     return { passed: result.passed, leveledUp: result.leveledUp };
   },
 
-  completeCapitalLevel: (region, accuracy, passThreshold, playedLevel) => {
-    const result = completeLevel(get().capitalLevels, region, accuracy, passThreshold, playedLevel);
+  completeCapitalLevel: (region, score, passThreshold, playedLevel) => {
+    const result = completeLevel(get().capitalLevels, region, score, passThreshold, playedLevel);
     if (result.nextLevels) {
       set({ capitalLevels: result.nextLevels });
       AsyncStorage.setItem(CAPITAL_LEVELS_KEY, JSON.stringify(result.nextLevels));
@@ -219,8 +248,8 @@ export const useProgressStore = create<ProgressState>((set, get) => ({
     return { passed: result.passed, leveledUp: result.leveledUp };
   },
 
-  completeOutlineLevel: (region, accuracy, passThreshold, playedLevel) => {
-    const result = completeLevel(get().outlineLevels, region, accuracy, passThreshold, playedLevel);
+  completeOutlineLevel: (region, score, passThreshold, playedLevel) => {
+    const result = completeLevel(get().outlineLevels, region, score, passThreshold, playedLevel);
     if (result.nextLevels) {
       set({ outlineLevels: result.nextLevels });
       AsyncStorage.setItem(OUTLINE_LEVELS_KEY, JSON.stringify(result.nextLevels));
@@ -229,11 +258,21 @@ export const useProgressStore = create<ProgressState>((set, get) => ({
     return { passed: result.passed, leveledUp: result.leveledUp };
   },
 
-  completeMapLevel: (region, accuracy, passThreshold, playedLevel) => {
-    const result = completeLevel(get().mapLevels, region, accuracy, passThreshold, playedLevel);
+  completeMapLevel: (region, score, passThreshold, playedLevel) => {
+    const result = completeLevel(get().mapLevels, region, score, passThreshold, playedLevel);
     if (result.nextLevels) {
       set({ mapLevels: result.nextLevels });
       AsyncStorage.setItem(MAP_LEVELS_KEY, JSON.stringify(result.nextLevels));
+      scheduleCloudSync();
+    }
+    return { passed: result.passed, leveledUp: result.leveledUp };
+  },
+
+  completeMonumentLevel: (region, score, passThreshold, playedLevel) => {
+    const result = completeLevel(get().monumentLevels, region, score, passThreshold, playedLevel);
+    if (result.nextLevels) {
+      set({ monumentLevels: result.nextLevels });
+      AsyncStorage.setItem(MONUMENT_LEVELS_KEY, JSON.stringify(result.nextLevels));
       scheduleCloudSync();
     }
     return { passed: result.passed, leveledUp: result.leveledUp };
@@ -274,6 +313,16 @@ export const useProgressStore = create<ProgressState>((set, get) => ({
     if (updated) {
       set({ mapEndlessBestByRegion: next });
       AsyncStorage.setItem(MAP_ENDLESS_BEST_KEY, JSON.stringify(next));
+      scheduleCloudSync();
+    }
+    return updated;
+  },
+
+  updateMonumentEndlessBest: (region, score) => {
+    const { updated, next } = updateBest(get().monumentEndlessBestByRegion, region, score);
+    if (updated) {
+      set({ monumentEndlessBestByRegion: next });
+      AsyncStorage.setItem(MONUMENT_ENDLESS_BEST_KEY, JSON.stringify(next));
       scheduleCloudSync();
     }
     return updated;

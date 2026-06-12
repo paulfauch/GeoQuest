@@ -1,5 +1,6 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { REGIONS, type RegionFilter } from '@/types/country';
+import { createDefaultMonumentLevels, createDefaultEndlessBest } from '@/types/regionProgress';
 import type { CloudProgressData, CloudSnapshot } from '@/types/cloudSync';
 import type { ProfileStats } from '@/store/profileStatsStore';
 import { useProgressStore } from '@/store/progressStore';
@@ -16,6 +17,8 @@ const OUTLINE_LEVELS_KEY = 'geoquest-outline-levels';
 const OUTLINE_ENDLESS_BEST_KEY = 'geoquest-outline-endless-best-by-region';
 const MAP_LEVELS_KEY = 'geoquest-map-levels';
 const MAP_ENDLESS_BEST_KEY = 'geoquest-map-endless-best-by-region';
+const MONUMENT_LEVELS_KEY = 'geoquest-monument-levels';
+const MONUMENT_ENDLESS_BEST_KEY = 'geoquest-monument-endless-best-by-region';
 const STATS_KEY = 'geoquest-profile-stats';
 const LOCALE_KEY = 'geoquest-locale';
 
@@ -59,6 +62,14 @@ export function mergeProgress(local: CloudProgressData, remote: CloudProgressDat
     ),
     mapLevels: maxLevelRecord(local.mapLevels, remote.mapLevels),
     mapEndlessBestByRegion: maxScoreRecord(local.mapEndlessBestByRegion, remote.mapEndlessBestByRegion),
+    monumentLevels: maxLevelRecord(
+      local.monumentLevels,
+      remote.monumentLevels ?? createDefaultMonumentLevels(),
+    ),
+    monumentEndlessBestByRegion: maxScoreRecord(
+      local.monumentEndlessBestByRegion,
+      remote.monumentEndlessBestByRegion ?? createDefaultEndlessBest(),
+    ),
   };
 }
 
@@ -86,6 +97,8 @@ export function buildLocalSnapshot(): CloudSnapshot {
       outlineEndlessBestByRegion: progress.outlineEndlessBestByRegion,
       mapLevels: progress.mapLevels,
       mapEndlessBestByRegion: progress.mapEndlessBestByRegion,
+      monumentLevels: progress.monumentLevels,
+      monumentEndlessBestByRegion: progress.monumentEndlessBestByRegion,
     },
     stats: {
       gamesPlayed: stats.gamesPlayed,
@@ -110,6 +123,8 @@ export async function applySnapshot(snapshot: CloudSnapshot): Promise<void> {
     outlineEndlessBestByRegion: progress.outlineEndlessBestByRegion,
     mapLevels: progress.mapLevels,
     mapEndlessBestByRegion: progress.mapEndlessBestByRegion,
+    monumentLevels: progress.monumentLevels,
+    monumentEndlessBestByRegion: progress.monumentEndlessBestByRegion,
   });
 
   useProfileStatsStore.setState({
@@ -130,6 +145,8 @@ export async function applySnapshot(snapshot: CloudSnapshot): Promise<void> {
     AsyncStorage.setItem(OUTLINE_ENDLESS_BEST_KEY, JSON.stringify(progress.outlineEndlessBestByRegion)),
     AsyncStorage.setItem(MAP_LEVELS_KEY, JSON.stringify(progress.mapLevels)),
     AsyncStorage.setItem(MAP_ENDLESS_BEST_KEY, JSON.stringify(progress.mapEndlessBestByRegion)),
+    AsyncStorage.setItem(MONUMENT_LEVELS_KEY, JSON.stringify(progress.monumentLevels)),
+    AsyncStorage.setItem(MONUMENT_ENDLESS_BEST_KEY, JSON.stringify(progress.monumentEndlessBestByRegion)),
     AsyncStorage.setItem(STATS_KEY, JSON.stringify(stats)),
   ]);
 }

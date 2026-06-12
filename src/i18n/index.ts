@@ -85,6 +85,8 @@ export function getQuestionPrompt(
       return translate(locale, 'prompt.outline');
     case 'map':
       return translate(locale, 'prompt.map', { country });
+    case 'monument':
+      return translate(locale, 'prompt.monument');
     default:
       return country;
   }

@@ -1,4 +1,4 @@
-import { useCallback, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import * as Haptics from 'expo-haptics';
 import type { Question } from '@/types/country';
@@ -31,6 +31,10 @@ export function MapPinQuiz({ question }: MapPinQuizProps) {
   const [showFeedback, setShowFeedback] = useState(false);
   const [wasCorrect, setWasCorrect] = useState(false);
 
+  useEffect(() => {
+    mapRef.current?.resetView();
+  }, [question.target.iso2]);
+
   const targetName = countryName(question.target);
   const prompt = getQuestionPrompt(question, 'map', locale);
 
@@ -39,6 +43,7 @@ export function MapPinQuiz({ question }: MapPinQuizProps) {
       if (selectedIso) return;
 
       const correct = iso2 === question.target.iso2;
+      mapRef.current?.resetView();
       setSelectedIso(iso2);
       setWasCorrect(correct);
       setShowFeedback(true);
@@ -51,7 +56,6 @@ export function MapPinQuiz({ question }: MapPinQuizProps) {
         submitMapPin(correct);
         setSelectedIso(null);
         setShowFeedback(false);
-        mapRef.current?.resetView();
       }, 1500);
     },
     [question.target.iso2, selectedIso, submitMapPin],
@@ -73,7 +77,7 @@ export function MapPinQuiz({ question }: MapPinQuizProps) {
       <View style={styles.mapWrapper}>
         <WorldMap
           ref={mapRef}
-          key={question.target.iso2}
+          region={region}
           selectedIso={selectedIso}
           selectedCorrect={wasCorrect}
           highlightIso={selectedIso && !wasCorrect ? question.target.iso2 : null}
@@ -111,7 +115,7 @@ const styles = StyleSheet.create({
     position: 'absolute',
     bottom: spacing.sm,
     alignSelf: 'center',
-    backgroundColor: '#000000AA',
+    backgroundColor: colors.overlayScrim,
     color: colors.text,
     paddingHorizontal: spacing.md,
     paddingVertical: spacing.xs,

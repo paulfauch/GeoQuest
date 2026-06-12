@@ -1,3 +1,6 @@
+import type { Country } from '@/types/country';
+import { getZoomLevel, type ViewPort } from './mapProjection';
+
 export interface LatLng {
   lat: number;
   lng: number;
@@ -26,7 +29,33 @@ export function getPinThreshold(areaKm2: number): number {
   return 400;
 }
 
-export function isPinCorrect(tap: LatLng, country: { lat: number; lng: number; areaKm2: number }): boolean {
+export function isPinCorrect(
+  tap: LatLng,
+  country: { lat: number; lng: number; areaKm2: number },
+  zoomLevel = 1,
+): boolean {
   const distKm = haversine(tap, { lat: country.lat, lng: country.lng });
-  return distKm < getPinThreshold(country.areaKm2);
+  const threshold = getPinThreshold(country.areaKm2) / Math.max(1, zoomLevel * 0.65);
+  return distKm < threshold;
+}
+
+export function findCountryAtTap(
+  tap: LatLng,
+  candidates: Country[],
+  viewport?: ViewPort,
+): Country | null {
+  const zoomLevel = viewport ? getZoomLevel(viewport) : 1;
+  let best: Country | null = null;
+  let bestDist = Infinity;
+
+  for (const country of candidates) {
+    const dist = haversine(tap, { lat: country.lat, lng: country.lng });
+    const threshold = getPinThreshold(country.areaKm2) / Math.max(1, zoomLevel * 0.65);
+    if (dist < threshold && dist < bestDist) {
+      best = country;
+      bestDist = dist;
+    }
+  }
+
+  return best;
 }

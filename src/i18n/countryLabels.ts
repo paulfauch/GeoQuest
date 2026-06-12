@@ -1,8 +1,11 @@
 import type { SupportedLocale } from '@/types/settings';
 import type { Country } from '@/types/country';
 import capitalNames from './capitalNames.json';
+import countryNames from './countryNames.json';
+import i18nOverrides from './i18nOverrides.json';
 
-type CapitalEntry = Partial<Record<SupportedLocale, string>>;
+type LocaleEntry = Partial<Record<SupportedLocale, string>>;
+type OverrideKind = 'countries' | 'capitals';
 
 const LOCALE_TO_INTL: Record<SupportedLocale, string> = {
   en: 'en',
@@ -25,23 +28,56 @@ function getDisplayNames(locale: SupportedLocale): Intl.DisplayNames | null {
   return displayNamesCache.get(intlLocale) ?? null;
 }
 
+function resolveLabel(
+  iso2: string,
+  locale: SupportedLocale,
+  kind: OverrideKind,
+  staticData: Record<string, LocaleEntry>,
+  fallback: string,
+): string {
+  if (locale === 'en') return fallback;
+
+  const code = iso2.toUpperCase();
+  const override = (i18nOverrides[kind] as Record<string, LocaleEntry>)[code]?.[locale];
+  if (override) return override;
+
+  const entry = staticData[code];
+  const staticLabel = entry?.[locale];
+  if (staticLabel) return staticLabel;
+
+  if (kind === 'countries') {
+    const dn = getDisplayNames(locale);
+    const intlLabel = dn?.of(code);
+    if (intlLabel && intlLabel !== code) return intlLabel;
+  }
+
+  return fallback;
+}
+
 export function getLocalizedCountryName(
   country: Pick<Country, 'iso2' | 'name'>,
   locale: SupportedLocale,
 ): string {
-  if (locale === 'en') return country.name;
-  const dn = getDisplayNames(locale);
-  const localized = dn?.of(country.iso2.toUpperCase());
-  return localized && localized !== country.iso2.toUpperCase() ? localized : country.name;
+  return resolveLabel(
+    country.iso2,
+    locale,
+    'countries',
+    countryNames as Record<string, LocaleEntry>,
+    country.name,
+  );
 }
 
 export function getLocalizedCapitalName(
   country: Pick<Country, 'iso2' | 'capital'>,
   locale: SupportedLocale,
 ): string {
-  if (locale === 'en') return country.capital;
-  const entry = (capitalNames as Record<string, CapitalEntry>)[country.iso2.toUpperCase()];
-  return entry?.[locale] ?? country.capital;
+  return resolveLabel(
+    country.iso2,
+    locale,
+    'capitals',
+    capitalNames as Record<string, LocaleEntry>,
+    country.capital,
+  );
 }
 
 export function localizeCountry(country: Country, locale: SupportedLocale): Country {

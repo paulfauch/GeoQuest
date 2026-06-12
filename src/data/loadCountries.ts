@@ -16,7 +16,8 @@ export function getCountriesByRegion(region: RegionFilter): Country[] {
 }
 
 export function getCountryByIso2(iso2: string): Country | undefined {
-  return countries.find((c) => c.iso2 === iso2);
+  const normalized = iso2.toUpperCase();
+  return countries.find((c) => c.iso2.toUpperCase() === normalized);
 }
 
 export function getRegions(): Region[] {

@@ -5,6 +5,7 @@ import * as Linking from 'expo-linking';
 import { Stack, useRouter } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import * as NavigationBar from 'expo-navigation-bar';
+import * as SplashScreen from 'expo-splash-screen';
 import * as SystemUI from 'expo-system-ui';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
@@ -17,6 +18,8 @@ import { useProfileStatsStore } from '@/store/profileStatsStore';
 import { useAuthStore } from '@/store/authStore';
 
 initSentry();
+
+SplashScreen.preventAutoHideAsync().catch(() => {});
 
 const NAV_BAR_COLOR = colors.gradientEnd;
 
@@ -38,8 +41,13 @@ export default function RootLayout() {
 
   useEffect(() => {
     async function boot() {
-      await Promise.all([hydrateProgress(), hydrateSettings(), hydrateProfileStats()]);
-      await hydrateAuth();
+      try {
+        await applySystemChrome();
+        await Promise.all([hydrateProgress(), hydrateSettings(), hydrateProfileStats()]);
+        await hydrateAuth();
+      } finally {
+        await SplashScreen.hideAsync();
+      }
     }
     boot();
   }, [hydrateProgress, hydrateSettings, hydrateProfileStats, hydrateAuth]);
@@ -60,10 +68,6 @@ export default function RootLayout() {
 
     return () => subscription.remove();
   }, [handleOAuthCallback]);
-
-  useEffect(() => {
-    applySystemChrome();
-  }, []);
 
   return (
     <GestureHandlerRootView style={styles.root}>

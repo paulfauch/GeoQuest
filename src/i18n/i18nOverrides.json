@@ -1,0 +1,167 @@
+{
+  "countries": {
+    "AX": {
+      "fr": "Îles Åland",
+      "de": "Ålandinseln",
+      "es": "Islas Åland"
+    },
+    "AS": {
+      "fr": "Samoa américaines",
+      "de": "Amerikanisch-Samoa",
+      "es": "Samoa Americana"
+    },
+    "BM": {
+      "fr": "Bermudes",
+      "de": "Bermuda",
+      "es": "Bermudas"
+    },
+    "IO": {
+      "fr": "Territoire britannique de l'océan Indien",
+      "de": "Britisches Territorium im Indischen Ozean",
+      "es": "Territorio Británico del Océano Índico"
+    },
+    "KY": {
+      "fr": "Îles Caïmans",
+      "de": "Kaimaninseln",
+      "es": "Islas Caimán"
+    },
+    "FK": {
+      "fr": "Îles Malouines",
+      "de": "Falklandinseln",
+      "es": "Islas Malvinas"
+    },
+    "VG": {
+      "fr": "Îles Vierges britanniques",
+      "de": "Britische Jungferninseln",
+      "es": "Islas Vírgenes Británicas"
+    },
+    "VI": {
+      "fr": "Îles Vierges des États-Unis",
+      "de": "Amerikanische Jungferninseln",
+      "es": "Islas Vírgenes de los Estados Unidos"
+    },
+    "TC": {
+      "fr": "Îles Turques-et-Caïques",
+      "de": "Turks- und Caicosinseln",
+      "es": "Islas Turcas y Caicos"
+    },
+    "MP": {
+      "fr": "Îles Mariannes du Nord",
+      "de": "Nördliche Marianen",
+      "es": "Islas Marianas del Norte"
+    },
+    "FO": {
+      "fr": "Îles Féroé",
+      "de": "Färöer",
+      "es": "Islas Feroe"
+    },
+    "GF": {
+      "fr": "Guyane française",
+      "de": "Französisch-Guayana",
+      "es": "Guayana Francesa"
+    },
+    "PF": {
+      "fr": "Polynésie française",
+      "de": "Französisch-Polynesien",
+      "es": "Polinesia Francesa"
+    },
+    "TF": {
+      "fr": "Terres australes et antarctiques françaises",
+      "de": "Französische Süd- und Antarktisgebiete",
+      "es": "Tierras Australes y Antárticas Francesas"
+    },
+    "EH": {
+      "fr": "Sahara occidental",
+      "de": "Westsahara",
+      "es": "Sáhara Occidental"
+    },
+    "SZ": {
+      "fr": "Eswatini",
+      "de": "Eswatini",
+      "es": "Esuatini"
+    }
+  },
+  "capitals": {
+    "US": {
+      "fr": "Washington D.C.",
+      "de": "Washington, D.C.",
+      "es": "Washington D. C."
+    },
+    "BR": {
+      "fr": "Brasília",
+      "de": "Brasília",
+      "es": "Brasilia"
+    },
+    "CD": {
+      "es": "Kinshasa"
+    },
+    "LK": {
+      "fr": "Colombo",
+      "de": "Colombo",
+      "es": "Colombo"
+    },
+    "IN": {
+      "fr": "Nouvelle Delhi"
+    },
+    "ZA": {
+      "fr": "Pretoria",
+      "de": "Pretoria",
+      "es": "Pretoria"
+    },
+    "BO": {
+      "fr": "La Paz",
+      "de": "La Paz",
+      "es": "La Paz"
+    },
+    "MY": {
+      "fr": "Kuala Lumpur",
+      "de": "Kuala Lumpur",
+      "es": "Kuala Lumpur"
+    },
+    "CH": {
+      "fr": "Berne",
+      "de": "Bern",
+      "es": "Berna"
+    },
+    "KR": {
+      "fr": "Séoul",
+      "de": "Seoul",
+      "es": "Seúl"
+    },
+    "JP": {
+      "fr": "Tokyo",
+      "de": "Tokio",
+      "es": "Tokio"
+    },
+    "UA": {
+      "fr": "Kiev",
+      "de": "Kiew",
+      "es": "Kiev"
+    },
+    "VA": {
+      "fr": "Vatican",
+      "de": "Vatikanstadt",
+      "es": "Ciudad del Vaticano"
+    },
+    "GT": {
+      "fr": "Guatemala",
+      "de": "Guatemala-Stadt",
+      "es": "Ciudad de Guatemala"
+    },
+    "TT": {
+      "fr": "Port-d'Espagne",
+      "de": "Port of Spain",
+      "es": "Puerto España"
+    },
+    "AG": {
+      "fr": "Saint John's",
+      "de": "Saint John's",
+      "es": "Saint John"
+    },
+    "GD": {
+      "fr": "Saint-Georges",
+      "de": "St. George's",
+      "es": "Saint George"
+    }
+  }
+}
