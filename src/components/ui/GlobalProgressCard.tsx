@@ -131,6 +131,8 @@ export function GlobalProgressCard({
   const regionName = useRegionName();
   const [expanded, setExpanded] = useState(false);
   const [viewRegion, setViewRegion] = useState(region);
+  const [hoveredRegion, setHoveredRegion] = useState<RegionFilter | null>(null);
+  const [toggleHovered, setToggleHovered] = useState(false);
 
   useEffect(() => {
     setViewRegion(region);
@@ -195,15 +197,23 @@ export function GlobalProgressCard({
         <ProgressBar percent={globalPercent} color={colors.primary} height={10} />
 
         <Pressable
-          style={styles.toggleRow}
+          style={({ pressed }) => [
+            styles.toggleRow,
+            toggleHovered && styles.toggleRowHovered,
+            pressed && styles.toggleRowPressed,
+          ]}
           onPress={handleToggle}
+          onHoverIn={() => setToggleHovered(true)}
+          onHoverOut={() => setToggleHovered(false)}
           accessibilityRole="button"
           accessibilityState={{ expanded }}
         >
-          <Text style={styles.toggleLabel}>
+          <Text style={[styles.toggleLabel, toggleHovered && styles.toggleLabelHovered]}>
             {expanded ? t('home.hideProgressDetails') : t('home.showProgressDetails')}
           </Text>
-          <Text style={styles.chevron}>{expanded ? '▲' : '▼'}</Text>
+          <Text style={[styles.chevron, toggleHovered && styles.chevronHovered]}>
+            {expanded ? '▲' : '▼'}
+          </Text>
         </Pressable>
 
         {expanded && (
@@ -220,6 +230,8 @@ export function GlobalProgressCard({
               return sum + completedLevelsForRegion(levels[r]);
             }, 0);
             const active = r === viewRegion;
+            const hovered = hoveredRegion === r;
+            const highlighted = active || hovered;
             const pct = perRegionTotal > 0 ? Math.round((done / perRegionTotal) * 100) : 0;
 
             return (
@@ -229,13 +241,19 @@ export function GlobalProgressCard({
                   Haptics.selectionAsync();
                   setViewRegion(r);
                 }}
-                style={[styles.regionChip, active && styles.regionChipActive]}
+                onHoverIn={() => setHoveredRegion(r)}
+                onHoverOut={() => setHoveredRegion((prev) => (prev === r ? null : prev))}
+                style={({ pressed }) => [
+                  styles.regionChip,
+                  highlighted && styles.regionChipHighlighted,
+                  pressed && styles.regionChipPressed,
+                ]}
               >
                 <Text style={styles.regionChipEmoji}>{REGION_EMOJI[r]}</Text>
-                <Text style={[styles.regionChipName, active && styles.regionChipNameActive]}>
+                <Text style={[styles.regionChipName, highlighted && styles.regionChipNameHighlighted]}>
                   {regionName(r)}
                 </Text>
-                <Text style={[styles.regionChipStat, active && styles.regionChipStatActive]}>
+                <Text style={[styles.regionChipStat, highlighted && styles.regionChipStatHighlighted]}>
                   {formatLevelProgress(done, perRegionTotal)} · {pct}%
                 </Text>
               </Pressable>
@@ -260,10 +278,10 @@ export function GlobalProgressCard({
             >
               <View style={styles.modeRowTop}>
                 <Text style={styles.modeEmoji}>{meta.emoji}</Text>
-                <Text style={[styles.modeName, active && { color: meta.color }]}>
+                <Text style={styles.modeName}>
                   {t(meta.titleKey)}
                 </Text>
-                <Text style={styles.modeFraction}>
+                <Text style={[styles.modeFraction, active && styles.modeFractionActive]}>
                   {formatLevelProgress(completed, total)}
                 </Text>
               </View>
@@ -354,12 +372,12 @@ const styles = StyleSheet.create({
     minWidth: 64,
   },
   percentValue: {
-    color: colors.primaryDark,
+    color: colors.textOnSurface,
     fontSize: 22,
     fontWeight: '900',
   },
   percentLabel: {
-    color: colors.textMuted,
+    color: colors.textMutedOnSurface,
     fontSize: 9,
     fontWeight: '700',
     textTransform: 'uppercase',
@@ -397,16 +415,30 @@ const styles = StyleSheet.create({
     gap: spacing.xs,
     paddingVertical: spacing.xs,
     marginTop: -2,
+    borderRadius: radius.sm,
+    ...(Platform.OS === 'web' ? { cursor: 'pointer' as const } : null),
+  },
+  toggleRowHovered: {
+    backgroundColor: colors.panelItem,
+  },
+  toggleRowPressed: {
+    opacity: 0.92,
   },
   toggleLabel: {
     color: colors.textMuted,
     fontSize: 11,
     fontWeight: '700',
   },
+  toggleLabelHovered: {
+    color: colors.text,
+  },
   chevron: {
     color: colors.primary,
     fontSize: 10,
     fontWeight: '900',
+  },
+  chevronHovered: {
+    color: colors.primaryLight,
   },
   sectionLabel: {
     color: colors.text,
@@ -429,10 +461,14 @@ const styles = StyleSheet.create({
     backgroundColor: colors.panelItem,
     gap: 2,
     alignItems: 'center',
+    ...(Platform.OS === 'web' ? { cursor: 'pointer' as const } : null),
   },
-  regionChipActive: {
+  regionChipHighlighted: {
     borderColor: colors.primary,
     backgroundColor: colors.panelItemActive,
+  },
+  regionChipPressed: {
+    opacity: 0.92,
   },
   regionChipEmoji: {
     fontSize: 18,
@@ -443,7 +479,7 @@ const styles = StyleSheet.create({
     fontWeight: '800',
     textAlign: 'center',
   },
-  regionChipNameActive: {
+  regionChipNameHighlighted: {
     color: colors.text,
   },
   regionChipStat: {
@@ -451,8 +487,8 @@ const styles = StyleSheet.create({
     fontSize: 10,
     fontWeight: '700',
   },
-  regionChipStatActive: {
-    color: colors.primaryDark,
+  regionChipStatHighlighted: {
+    color: colors.primaryLight,
   },
   modeRow: {
     gap: 6,
@@ -480,6 +516,9 @@ const styles = StyleSheet.create({
     fontSize: 12,
     fontWeight: '800',
   },
+  modeFractionActive: {
+    color: colors.primaryLight,
+  },
   modeDetail: {
     color: colors.textMuted,
     fontSize: 10,
@@ -504,7 +543,7 @@ const styles = StyleSheet.create({
     fontWeight: '800',
   },
   regionSummaryStat: {
-    color: colors.primaryDark,
+    color: colors.primaryLight,
     fontSize: 13,
     fontWeight: '900',
   },
