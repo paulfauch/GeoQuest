@@ -6,7 +6,7 @@ export const PRIVACY_POLICY_URL =
   'https://paulfauch.github.io/GeoQuest/docs/privacy-policy.html';
 
 export const SUPPORT_EMAIL =
-  (Constants.expoConfig?.extra?.supportEmail as string | undefined) ?? 'geoquest@paulfauch.dev';
+  (Constants.expoConfig?.extra?.supportEmail as string | undefined) ?? 'midhal59@gmail.com';
 
 export const APP_VERSION = Constants.expoConfig?.version ?? '1.0.0';
 
